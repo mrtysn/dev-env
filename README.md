@@ -422,6 +422,9 @@ any that are newer, and the other machine's import installs them. Pins only move
 down, edit the file and run `asdf/sync-tool-versions.py import --allow-downgrade`. A tool a machine
 pins its own way goes in `machine-keeps.json` (`"asdf/tool-versions": ["java"]`). `update-all` never
 lowers a pin either: an older "newest" release is reported and left (`test-update-all-asdf-pins.zsh`).
+Where Volta owns node and pnpm (`VOLTA_FEATURE_PNPM`, c03), its pnpm shim refuses global commands, so
+the pnpm stage is skipped and the volta stage moves Volta's default node and pnpm to the newest release
+on their major, under the same never-down rule (`test-update-all-volta.zsh`).
 
 A machine can decline optional steps for good: `MACHINE_SKIP_STEPS` in `machine-label.sh` (c03 declines step 14), which both the run and `--check` leave out unless `--steps` names them.
 

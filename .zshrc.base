@@ -595,7 +595,13 @@ _update-all-stage() {
   cd "$HOME" || return 1
   case "$1" in
     brew) brew update && _update-all-brew-upgrade && _update-all-upgrade-manual-update-casks && _unquarantine-notarized-casks ;;
-    pnpm) _pnpm-migrate-globals && pnpm update -g && _pnpm-fix-shims && _happy-daemon-refresh ;;
+    pnpm)
+      if _update-all-pnpm-is-volta; then
+        echo "pnpm is Volta's shim, which refuses global commands; the volta stage updates node and pnpm"
+        return 78
+      fi
+      _pnpm-migrate-globals && pnpm update -g && _pnpm-fix-shims && _happy-daemon-refresh ;;
+    volta) _update-all-bump-volta-defaults ;;
     asdf) _update-all-asdf-plugins && _update-all-bump-asdf-pins ;;
     uv)   uv tool upgrade --all ;;
     mas)
@@ -859,6 +865,60 @@ _update-all-bump-asdf-pins() {
   return $rc
 }
 
+# True when `pnpm` is Volta's shim, as on a machine that sets VOLTA_FEATURE_PNPM (.zshrc.c03). That
+# shim refuses every global command ("pnpm global commands is not supported yet", exit 126), so the
+# pnpm stage skips and the volta stage keeps node and pnpm current instead.
+_update-all-pnpm-is-volta() {
+  local p
+  p=$(command -v pnpm) || return 1
+  [[ ${p:A:t} == volta-shim ]]
+}
+
+# Newest release on the major of version $2 of Volta's tool $1 (node or pnpm). Node comes from
+# nodejs.org's release index (newest first); pnpm from npm's stable latest-<major> tag, as for asdf.
+# Prints nothing when the lookup fails.
+_update-all-volta-latest() {
+  local major=${2%%.*}
+  case $1 in
+    node) curl -fsSL https://nodejs.org/dist/index.json 2>/dev/null \
+            | jq -r --arg p "v$major." 'first(.[] | select(.version | startswith($p)) | .version) | ltrimstr("v")' 2>/dev/null ;;
+    pnpm) npm view pnpm "dist-tags.latest-$major" 2>/dev/null ;;
+  esac
+}
+
+# Moves Volta's default node and pnpm to the newest release on their own major, the way the asdf
+# stage moves pins: never to a new major, never down (an older "newest" is reported and left), and
+# only through `volta install`, which leaves the old default in place when it fails. Per-project
+# pins (package.json "volta" and "packageManager") are untouched; old versions stay installed.
+_update-all-bump-volta-defaults() {
+  local line tool ver latest rc=0
+  # "runtime node@22.23.4 (default)", "package-manager pnpm@11.25.0 (default)"
+  for line in ${(f)"$(volta list --format plain 2>/dev/null)"}; do
+    [[ $line == *' (default)' ]] || continue
+    line=${${line%' (default)'}#* }
+    tool=${line%%@*} ver=${line#*@}
+    [[ $tool == (node|pnpm) ]] || continue
+    latest=$(_update-all-volta-latest $tool $ver)
+    if [[ -z $latest ]]; then
+      echo "Error: could not look up the newest $tool ${ver%%.*}.x; default left at $ver"
+      rc=1; continue
+    fi
+    if [[ $latest == $ver ]]; then
+      echo "$tool $ver is the newest ${ver%%.*}.x"; continue
+    fi
+    if ! _update-all-version-newer $latest $ver; then
+      echo "Action needed: the newest $tool ${ver%%.*}.x was reported as $latest, older than the default $ver; default left"
+      continue
+    fi
+    echo "$tool $ver -> $latest"
+    volta install "$tool@$latest" || {
+      echo "Error: could not move $tool from $ver to $latest; default left at $ver"
+      rc=1
+    }
+  done
+  return $rc
+}
+
 # Report-only rows: what is still behind after the bump (dotnet, or a failed install).
 # Buffers every line before printing so tool names and version segments can be
 # column-aligned; the arrows only line up once every row's widths are known.
@@ -890,8 +950,9 @@ _update-all-report-asdf-pins() {
   done
 }
 
-# update-all = "bu, all": brew + pnpm globals + asdf plugins and home pins + uv tools + Mac App Store
-# + oh-my-zsh custom plugins (replaces the autoupdate plugin's reminder).
+# update-all = "bu, all": brew + pnpm globals + Volta's default node and pnpm + asdf plugins and home
+# pins + uv tools + Mac App Store + oh-my-zsh custom plugins (replaces the autoupdate plugin's reminder).
+# Where Volta owns pnpm, the pnpm stage skips (Volta refuses pnpm's global commands).
 # The asdf stage moves each ~/.tool-versions pin to the newest release on its own line
 # (never across a major/minor line, never dotnet or java, per-project pins untouched).
 # Each stage runs independently so one failing manager does not skip the rest, and
@@ -907,7 +968,7 @@ update-all() {
   local run_dir="$log_root/$(strftime %Y%m%d-%H%M%S $EPOCHSECONDS)"
   mkdir -p "$run_dir" || return 1
 
-  local -a stages=(brew spicetify pnpm asdf uv mas omz omz-plugins local-builds)
+  local -a stages=(brew spicetify pnpm volta asdf uv mas omz omz-plugins local-builds)
   local -A stage_status stage_secs
   local stage start rc watch_pid failed=0 omz_days omz_verbose omz_cooldown
   zstyle -s ':omz:update' frequency omz_days || omz_days=${UPDATE_ZSH_DAYS:-13}
@@ -928,6 +989,7 @@ update-all() {
     _happy-daemon-refresh _unquarantine-notarized-casks
     _update-all-bump-asdf-pins _update-all-asdf-latest _update-all-asdf-plugins
     _update-all-version-newer
+    _update-all-pnpm-is-volta _update-all-volta-latest _update-all-bump-volta-defaults
     _update-all-custom-heads
   )
   local -a optional_stage_fns=(_upgrade_custom_plugin upgrade_oh_my_zsh_custom)
@@ -993,7 +1055,7 @@ update-all() {
   for stage in $stages; do
     [[ -f "$run_dir/$stage.log" ]] || continue
     e="$(sed -e $'s/\x1b\\[[0-9;?]*[A-Za-z]//g' -e $'s/\r//g' "$run_dir/$stage.log" \
-      | grep -E "^[[:space:]]*(Error|error|ERR_PNPM|Action needed|Warning: Application '.*' did not quit)")"
+      | grep -E "^[[:space:]]*(Error|error|ERR_PNPM|Volta error|Action needed|Warning: Application '.*' did not quit)")"
     [[ -n "$e" ]] && errors+="  [$stage]"$'\n'"$(print -r -- "$e" | sed 's/^/    /')"$'\n'
   done
   [[ -n "$errors" ]] && { print; print -P "%B==> Needs attention%b"; print -rn -- "$errors" }
