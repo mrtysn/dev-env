@@ -42,15 +42,16 @@ expect "environment merges by label, in base order" "$(jq -c .autoMode.environme
 expect "hook groups concatenate" "$(jq -c '[.hooks.Stop[].hooks[].command]' <<<"$m")" '["base-stop","p-stop"]'
 expect "new hook event added" "$(jq -c '[.hooks.SessionStart[].hooks[].command]' <<<"$m")" '["p-start"]'
 
-# A live file equal up to hook order, survey state and env.AGENTS_SHARED matches.
-jq '.hooks.Stop |= reverse | .feedbackSurveyState = {"x": 1} | .env.AGENTS_SHARED = "/somewhere"' <<<"$m" > "$T/cfg/settings.json"
+# A live file equal up to hook order, survey state, env.AGENTS_SHARED and the theme and
+# /model pickers' choices matches.
+jq '.hooks.Stop |= reverse | .feedbackSurveyState = {"x": 1} | .env.AGENTS_SHARED = "/somewhere" | .theme = "dark" | .model = "y"' <<<"$m" > "$T/cfg/settings.json"
 print -r -- 'AGENT_PROFILE=p' > "$T/cfg/paths.local.sh"
 if run check "$T/cfg" >/dev/null; then ok; else bad "reordered hooks should match"; fi
 
 # Drift is refused and the keys are named.
-jq '.model = "x" | .autoMode.environment[1] = "**Org**: changed" | .extra = 1' <<<"$m" > "$T/cfg/settings.json"
+jq '.outputStyle = "x" | .autoMode.environment[1] = "**Org**: changed" | .extra = 1' <<<"$m" > "$T/cfg/settings.json"
 out=$(run check "$T/cfg" 2>&1) && bad "drift should exit 1" || expect "drift exit code" "$?" "1"
-for k in model autoMode.environment extra; do
+for k in outputStyle autoMode.environment extra; do
     print -r -- "$out" | grep -qx "  $k" && ok || bad "drift output should name $k"
 done
 
