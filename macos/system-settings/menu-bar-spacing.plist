@@ -5,7 +5,7 @@
 	<key>NSStatusItemSelectionPadding</key>
 	<integer>2</integer>
 	<key>NSStatusItemSpacing</key>
-	<integer>2</integer>
+	<integer>4</integer>
 	<key>_macos</key>
 	<string>27</string>
 </dict>
