@@ -117,7 +117,7 @@ mas "Color Picker", id: 1545870783        # colour picker
 mas "Day Progress", id: 6450280202        # day progress in the menu bar
 mas "Pandan", id: 1569600264              # break timer in the menu bar
 mas "Pure Paste", id: 1611378436          # paste without formatting
-mas "Spaced", id: 1666327168              # break reminder
+mas "Spaced", id: 1666327168              # menu bar spacer items
 mas "uBlock Origin Lite", id: 6745342698  # Safari content blocker
 mas "Unsplash Wallpapers", id: 1284863847 # wallpapers
 mas "Velja", id: 1607635845               # browser picker
