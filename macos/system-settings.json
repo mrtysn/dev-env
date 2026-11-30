@@ -71,6 +71,13 @@
       "keys": "AirDrop|AirplayRecieverEnabled|Battery|BatteryShowPercentage|Bluetooth|Display|FocusModes|Hearing|KeyboardBrightness|NowPlaying|ScreenMirroring|Sound|StageManager|UserSwitcher|VoiceControl|WiFi"
     },
     {
+      "name": "menu-bar-spacing",
+      "domain": "NSGlobalDomain",
+      "host": true,
+      "restart": ["ControlCenter", "SystemUIServer", "TextInputMenuAgent"],
+      "keys": "NSStatusItemSpacing|NSStatusItemSelectionPadding"
+    },
+    {
       "name": "spotlight",
       "domain": "com.apple.Spotlight",
       "same_version": true,

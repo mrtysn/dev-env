@@ -252,7 +252,7 @@ macOS 27) is on F18 on every machine: step 18 makes Caps Lock and F4 send F18.
 
 `macos/system-settings.json` lists the preference domains that move between machines (Finder,
 Dock, global UI and keyboard, trackpad and mouse, input sources, window tiling, screenshots, menu
-bar clock, Control Center, Spotlight categories) and, per domain, an **allowlist** of keys, for
+bar clock, Control Center, menu bar icon spacing, Spotlight categories) and, per domain, an **allowlist** of keys, for
 the same reason as app settings: these domains also hold window positions, recent folders and
 account tokens.
 
