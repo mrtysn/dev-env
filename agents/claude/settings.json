@@ -508,6 +508,15 @@
             "type": "command"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "command": "f=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\"; [ -r \"$f\" ] && . \"$f\"; [ -n \"${AGENTS_SHARED_DIR:-}\" ] && [ -x \"$AGENTS_SHARED_DIR/hooks/refuse-unclickable-path-in-reply.py\" ] && exec \"$AGENTS_SHARED_DIR/hooks/refuse-unclickable-path-in-reply.py\"; exit 0",
+            "timeout": 15,
+            "type": "command"
+          }
+        ]
       }
     ],
     "StopFailure": [
