@@ -992,7 +992,7 @@ update-all() {
   # the optional ones come from the omz autoupdate plugin, whose absence skips omz-plugins.
   local -a stage_fns=(
     _mas-signed-in _update-all-mas-upgrade _update-all-stage _update-all-brew-upgrade
-    _update-all-brew-run _update-all-brew-same-version-casks
+    _update-all-brew-run _update-all-brew-same-version-casks _update-all-brew-self-updated-casks
     _update-all-manual-update-steps _update-all-upgrade-manual-update-casks
     _update-all-spicetify-reapply _update-all-local-builds
     _pnpm-migrate-globals _pnpm-global-manifests _pnpm-shims-broken _pnpm-fix-shims

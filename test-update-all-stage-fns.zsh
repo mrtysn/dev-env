@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Tests the function list update-all copies into its stage subshells (stage_fns in .zshrc.base):
-# every name in it is defined in .zshrc.base, and update-all refuses to start any stage when one
-# is not. A typo there (two names run together) once made every stage fail with exit 127.
+# every name in it is defined in .zshrc.base, every function a listed one calls is listed, and
+# update-all refuses to start any stage when one is not defined. A typo there (two names run together) once made every stage fail with exit 127.
 # Run: ./test-update-all-stage-fns.zsh
 emulate -L zsh
 
@@ -21,6 +21,17 @@ names=(${=${${block#*\(}%\)}})
 check "stage_fns lists names" test ${#names} -gt 0
 for n in $names; do
   check "$n is defined" grep -q "^$n() *{" "$base"
+done
+
+# A function a listed one calls must be listed too: a stage subshell has only the listed ones,
+# and a call to any other fails with "command not found" while the stage can still report ok.
+defined=(${(f)"$(sed -n 's/^\(_[A-Za-z0-9_-]*\)() *{.*/\1/p' "$base")"})
+for n in $names; do
+  body=$(sed -n "/^$n() *{/,/^}/p" "$base" | grep -v '^ *#')
+  for callee in ${(u)${=body//[^A-Za-z0-9_-]/ }}; do
+    (( ${defined[(Ie)$callee]} )) || continue
+    (( ${names[(Ie)$callee]} )) || check "$callee, called by $n, is in stage_fns" false
+  done
 done
 
 # 2. Runtime: with none of the stage functions defined, update-all stops before any stage.
