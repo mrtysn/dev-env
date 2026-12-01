@@ -16,7 +16,8 @@ check() {  # check <label> <condition...>
   if "$@"; then print "ok   $label"; else print "FAIL $label"; fails=1; fi
 }
 
-brew_fns=(_update-all-brew-upgrade _update-all-brew-run _update-all-brew-same-version-casks)
+brew_fns=(_update-all-brew-upgrade _update-all-brew-run _update-all-brew-same-version-casks
+  _update-all-brew-self-updated-casks)
 for fn in _update-all-pending-question _update-all-ask-skip $brew_fns; do
   body=$(sed -n "/^$fn() {\$/,/^}\$/p" "$base")
   [[ -n $body ]] || { print -u2 "$fn not found in $base"; exit 1 }
@@ -47,7 +48,8 @@ case $FAKE_BREW in
     if [[ $1 == outdated ]]; then
       row() { print -rn -- "{\"name\":\"$1\",\"installed_versions\":[\"$2\"],\"current_version\":\"$3\",\"pinned\":$4}" }
       print -n '{"casks":['; row loops 1.0,abc 1.0,abc false
-      [[ $FAKE_BREW == held ]] && { print -n ,; row newer 1.0 2.0 false; print -n ,; row stuck 1.0 2.0 true }
+      [[ $FAKE_BREW == held ]] && { print -n ,; row newer 1.0 2.0 false; print -n ,; row stuck 1.0 2.0 true
+        print -n ,; row opera 140.0 141.0 false }
       print ']}'
     else print "args: $*"; fi
     exit 0 ;;
@@ -76,6 +78,7 @@ out=$(run held)
 check "a cask at the offered version is named as held" eval '[[ $out == *"held back"*loops* ]]'
 check "formulae are still upgraded" eval '[[ $out == *"args: upgrade --no-ask --formula"* ]]'
 check "only the other unpinned casks are upgraded" eval '[[ $out == *"args: upgrade --no-ask --cask newer"[[:space:]]# ]]'
+check "a self-updating cask is named as left to its updater" eval '[[ $out == *"left to its own updater: opera"* ]]'
 out=$(run only-held)
 check "with only held casks, no cask upgrade runs" eval '[[ $out != *"--cask"* ]]'
 
