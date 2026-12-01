@@ -509,25 +509,66 @@ _update-all-brew-same-version-casks() {
     | .name' 2>/dev/null
 }
 
-# Casks uall never upgrades: each app installs its own updates, and Homebrew can go on offering
-# a build its vendor has withdrawn. One token per line.
-_update-all-brew-self-updated-casks() {
-  print -r -- opera
+# How this Mac upgrades a cask, set per machine in ~/.zshrc.<label>:
+#   typeset -gA UPDATE_ALL_CASK_MODES=(opera never docker-desktop ask)
+#   never  uall never upgrades it: the app installs its own updates, and Homebrew can go on
+#          offering a build its vendor has withdrawn (opera).
+#   ask    while its app runs, uall asks before brew quits and replaces it; with no answer
+#          but y, or no terminal, it is held back and named under "Needs attention". A closed
+#          app is upgraded without asking.
+# A cask not listed is upgraded as brew does, running or not.
+_update-all-cask-mode() {
+  print -r -- "${UPDATE_ALL_CASK_MODES[$1]-}"
 }
 
-# `brew upgrade`, leaving out the casks above: when there are any, formulae are upgraded as a
+# True when a process runs from inside one of the cask's installed apps. Read from the app
+# bundle, not from the cask's `uninstall quit:` list, which many casks do not have.
+_update-all-cask-app-running() {
+  local procs app
+  procs=$(ps -axo comm= 2>/dev/null) || return 1
+  for app in ${(f)"$(brew info --cask --json=v2 "$1" 2>/dev/null | jq -r '.casks[0].artifacts[]
+      | objects | .app? // empty | .[] | if type == "string" then . else .target // empty end')"}; do
+    [[ $app == /* ]] || app=/Applications/$app
+    [[ $'\n'$procs$'\n' == *$'\n'${(b)app}/Contents/* ]] && return 0
+  done
+  return 1
+}
+
+# Prints why uall holds a cask back this run (never, running), or nothing to upgrade it.
+# Asks for an `ask` cask whose app runs.
+_update-all-cask-hold-reason() {
+  local key
+  case $(_update-all-cask-mode $1) in
+    never) print never ;;
+    ask)
+      _update-all-cask-app-running $1 || return 0
+      if [[ -t 0 ]]; then
+        read -k 1 "key?==> $1 is running; upgrading quits and replaces it. Upgrade it now? [y/N] " </dev/tty >/dev/tty 2>&1 || key=n
+        print >/dev/tty
+      fi
+      [[ $key == [yY] ]] || print running ;;
+  esac
+}
+
+# `brew upgrade`, leaving out the casks above: when any is held, formulae are upgraded as a
 # group and the other outdated casks by name.
 _update-all-brew-upgrade() {
   local -a held=(${(f)"$(_update-all-brew-same-version-casks)"})
-  local -a own=(${(f)"$(_update-all-brew-self-updated-casks)"})
-  (( ${#held} + ${#own} )) || { _update-all-brew-run; return }
-  (( ${#held} )) && print "held back, installed version is the one offered: ${(j:, :)held}"
-  local -a casks=(${(f)"$(brew outdated --cask --json=v2 2>/dev/null \
+  local -a outdated=(${(f)"$(brew outdated --cask --json=v2 2>/dev/null \
     | jq -r '.casks[] | select(.pinned | not) | .name')"})
-  casks=(${casks:|held})
-  local -a skipped=(${casks:*own})
-  (( ${#skipped} )) && print "left to its own updater: ${(j:, :)skipped}"
-  casks=(${casks:|own})
+  local -a never=() running=()
+  local token
+  for token in ${outdated:|held}; do
+    case $(_update-all-cask-hold-reason $token) in
+      never) never+=($token) ;;
+      running) running+=($token) ;;
+    esac
+  done
+  (( ${#held} + ${#never} + ${#running} )) || { _update-all-brew-run; return }
+  (( ${#held} )) && print "held back, installed version is the one offered: ${(j:, :)held}"
+  (( ${#never} )) && print "left to its own updater: ${(j:, :)never}"
+  (( ${#running} )) && print "Action needed: held back while running, quit it and run uall again: ${(j:, :)running}"
+  local -a casks=(${${${outdated:|held}:|never}:|running})
   local rc=0
   _update-all-brew-run --formula || rc=$?
   (( rc == 130 )) && return $rc
@@ -717,9 +758,9 @@ _update-all-local-builds() {
   return $rc
 }
 
-# Packages whose update needs a step by hand afterwards, each as "token<TAB>step". They
-# are casks that update themselves, so plain `brew upgrade` skips them: uall upgrades
-# them (--greedy) and reports the step; upgrading needs no restart, the step comes after.
+# Packages whose update needs a step by hand afterwards, each as "token<TAB>step". uall
+# upgrades them with --greedy, which also reaches one plain `brew upgrade` leaves out, and
+# reports the step; upgrading needs no restart, the step comes after.
 # Add a row to handle another package.
 _update-all-manual-update-steps() {
   print -r -- $'macfuse\treboot, then allow the macFUSE system extension under System Settings > Privacy & Security'
@@ -730,7 +771,12 @@ _update-all-upgrade-manual-update-casks() {
   local -a outdated=(${${(f)"$(brew outdated --greedy --quiet 2>/dev/null)"}:t}) todo=()
   local line
   for line in "${(@f)$(_update-all-manual-update-steps)}"; do
-    (( ${outdated[(Ie)${line%%$'\t'*}]} )) && todo+=(${line%%$'\t'*})
+    (( ${outdated[(Ie)${line%%$'\t'*}]} )) || continue
+    case $(_update-all-cask-hold-reason ${line%%$'\t'*}) in
+      never) ;;
+      running) print "Action needed: held back while running, quit it and run uall again: ${line%%$'\t'*}" ;;
+      *) todo+=(${line%%$'\t'*}) ;;
+    esac
   done
   (( ${#todo} )) || return 0
   brew upgrade --cask --greedy $todo
@@ -992,7 +1038,8 @@ update-all() {
   # the optional ones come from the omz autoupdate plugin, whose absence skips omz-plugins.
   local -a stage_fns=(
     _mas-signed-in _update-all-mas-upgrade _update-all-stage _update-all-brew-upgrade
-    _update-all-brew-run _update-all-brew-same-version-casks _update-all-brew-self-updated-casks
+    _update-all-brew-run _update-all-brew-same-version-casks
+    _update-all-cask-mode _update-all-cask-app-running _update-all-cask-hold-reason
     _update-all-manual-update-steps _update-all-upgrade-manual-update-casks
     _update-all-spicetify-reapply _update-all-local-builds
     _pnpm-migrate-globals _pnpm-global-manifests _pnpm-shims-broken _pnpm-fix-shims
@@ -1013,6 +1060,8 @@ update-all() {
   fi
   for fn in $optional_stage_fns; do (( $+functions[$fn] )) && stage_fns+=($fn); done
   local stage_env="$(typeset -f $stage_fns)"
+  # The per-machine cask modes from ~/.zshrc.<label>, which the stage shells do not source.
+  (( $+parameters[UPDATE_ALL_CASK_MODES] )) && stage_env+=$'\n'"$(typeset -p UPDATE_ALL_CASK_MODES)"
 
   # Slow network lookups no stage depends on run alongside the updates.
   softwareupdate -l 2>&1 | sed -n 's/^\* Label: //p' > "$run_dir/report-softwareupdate.txt" &

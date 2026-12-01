@@ -65,3 +65,10 @@ alias peon-ping-unmute="rm -f $_CLAUDE_DIR/hooks/peon-ping/.paused 2>/dev/null &
 
 # Unity CLI (its installer appends this to ~/.zshrc, which import.sh owns)
 [ -f "$HOME/.unity/env" ] && . "$HOME/.unity/env"
+
+# How uall upgrades these casks on this Mac (modes: see _update-all-cask-mode in .zshrc.base).
+# Any other cask is upgraded as brew does, running or not.
+typeset -gA UPDATE_ALL_CASK_MODES=(
+  opera           never   # installs its own updates
+  docker-desktop  ask     # an upgrade quits Docker and stops the running containers
+)
