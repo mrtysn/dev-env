@@ -867,7 +867,14 @@ _update-all-stage() {
 # not only a pull by this stage. An app with no stamp is stamped, not built: it is already installed.
 _update-all-local-builds() {
   local PATH="$HOME/bin:$PATH"
-  (( $+commands[own-apps] )) || { echo "Error: own-apps not found in ~/bin; run tools/install.sh"; return 1; }
+  # A pull of the tools repo brings new tools without linking them; its install.sh links them.
+  local tools_install=${DEV_ROOT:+$DEV_ROOT/tools/install.sh}
+  if (( ! $+commands[own-apps] )) && [[ -x ${tools_install:-} && -x ${tools_install:h}/bin/own-apps ]]; then
+    echo "own-apps is not linked into ~/bin; running $tools_install"
+    "$tools_install" >/dev/null || { echo "Error: $tools_install failed; run it to see why"; return 1; }
+    rehash
+  fi
+  (( $+commands[own-apps] )) || { echo "Error: own-apps not found in ~/bin; run tools/install.sh in your tools repo"; return 1; }
   local rows
   rows=$(own-apps) || { echo "Error: own-apps failed; see above"; return 1; }
   local stamps="${XDG_STATE_HOME:-$HOME/.local/state}/tools/app-builds"
