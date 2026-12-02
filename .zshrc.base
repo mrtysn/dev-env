@@ -721,40 +721,52 @@ _update-all-stage() {
   esac
 }
 
-# Apps built from the user's own repos under ~/dev, each with the script that builds,
-# installs and relaunches it. Fast-forwards main and rebuilds only when HEAD moved; a
-# repo on another branch, with uncommitted changes, or diverged from origin is left
-# untouched and reported.
+# The owner's own Mac apps, as `own-apps` lists them from tools/apps.txt for this machine's
+# profile (one reader shared with tools/install-apps.zsh). Each repo fast-forwards its default
+# branch (origin/HEAD, else main) once, and every app in it rebuilds with its listed command only
+# when HEAD moved; a repo on another branch, with uncommitted changes, or diverged from origin is
+# left untouched and reported.
 _update-all-local-builds() {
-  local -A builds=(
-    hiddenbar-mirror scripts/build-install.zsh
-  )
-  # The dev root as tools/install.sh finds it: DEV_ROOT (init-global.sh exports it), else the
-  # folder holding the tools checkout that ~/bin links into, else ~/dev.
-  local root="${DEV_ROOT:-}" link="$HOME/bin/toolbelt"
-  [[ -z "$root" && -L "$link" ]] && root="${link:A:h:h:h}"
-  root="${root:-$HOME/dev}"
-  local name repo before branch rc=0
-  for name in ${(ko)builds}; do
-    repo="$root/$name"
-    [[ -d "$repo/.git" ]] || { echo "$name: no repo at $repo, skipping"; continue; }
-    branch=$(git -C "$repo" symbolic-ref --short -q HEAD)
-    if [[ "$branch" != main ]]; then
-      echo "Action needed: $name is on ${branch:-a detached HEAD}, not main; not pulled"; continue
+  local PATH="$HOME/bin:$PATH"
+  (( $+commands[own-apps] )) || { echo "Error: own-apps not found in ~/bin; run tools/install.sh"; return 1; }
+  local rows
+  rows=$(own-apps) || { echo "Error: own-apps failed; see above"; return 1; }
+  local -A state    # git root -> up-to-date | moved | skipped
+  local -A head_before
+  local name repo profile dir root cmd installed before rc=0 branch trunk
+  while IFS=$'\t' read -r name repo profile dir root cmd installed; do
+    if [[ $root == - ]]; then
+      echo "$name: no repo at $dir, skipping"; continue
     fi
-    if [[ -n "$(git -C "$repo" status --porcelain)" ]]; then
-      echo "Action needed: $name has uncommitted changes; not pulled"; continue
+    if [[ -z ${state[$root]:-} ]]; then
+      branch=$(git -C "$root" symbolic-ref --short -q HEAD)
+      trunk=$(git -C "$root" symbolic-ref --short -q refs/remotes/origin/HEAD); trunk=${trunk#origin/}
+      if [[ "$branch" != ${trunk:-main} ]]; then
+        state[$root]=skipped
+        echo "Action needed: $name is on ${branch:-a detached HEAD}, not ${trunk:-main}; not pulled"
+      elif [[ -n "$(git -C "$root" status --porcelain)" ]]; then
+        state[$root]=skipped
+        echo "Action needed: $name has uncommitted changes; not pulled"
+      else
+        before=$(git -C "$root" rev-parse HEAD)
+        head_before[$root]=$before
+        if ! git -C "$root" pull --ff-only -q; then
+          state[$root]=skipped
+          echo "Action needed: $name main cannot fast-forward to origin; pull and rebuild by hand"; rc=1
+        elif [[ "$(git -C "$root" rev-parse HEAD)" == "$before" ]]; then
+          state[$root]=up-to-date
+        else
+          state[$root]=moved
+        fi
+      fi
     fi
-    before=$(git -C "$repo" rev-parse HEAD)
-    if ! git -C "$repo" pull --ff-only -q; then
-      echo "Action needed: $name main cannot fast-forward to origin; pull and rebuild by hand"; rc=1; continue
-    fi
-    if [[ "$(git -C "$repo" rev-parse HEAD)" == "$before" ]]; then
-      echo "$name: up to date"; continue
-    fi
-    echo "$name: pulled ${before:0:7}..$(git -C "$repo" rev-parse --short HEAD), rebuilding"
-    ( cd "$repo" && "./${builds[$name]}" ) || { echo "Error: $name build failed; see this stage's log"; rc=1; }
-  done
+    case ${state[$root]} in
+      up-to-date) echo "$name: up to date" ;;
+      moved)
+        echo "$name: pulled ${head_before[$root]:0:7}..$(git -C "$root" rev-parse --short HEAD), rebuilding"
+        ( cd "$dir" && eval "$cmd" ) || { echo "Error: $name build failed; see this stage's log"; rc=1; } ;;
+    esac
+  done <<< "$rows"
   return $rc
 }
 
