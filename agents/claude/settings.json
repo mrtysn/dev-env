@@ -176,6 +176,15 @@
             "type": "command"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\"; [ -r \"$f\" ] && . \"$f\"; [ -n \"${AGENTS_SHARED_DIR:-}\" ] && [ -x \"$AGENTS_SHARED_DIR/hooks/note-1password-signing-failure.py\" ] && exec \"$AGENTS_SHARED_DIR/hooks/note-1password-signing-failure.py\"; exit 0"
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -199,6 +208,15 @@
           }
         ],
         "matcher": "Bash"
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\"; [ -r \"$f\" ] && . \"$f\"; [ -n \"${AGENTS_SHARED_DIR:-}\" ] && [ -x \"$AGENTS_SHARED_DIR/hooks/note-1password-signing-failure.py\" ] && exec \"$AGENTS_SHARED_DIR/hooks/note-1password-signing-failure.py\"; exit 0"
+          }
+        ]
       }
     ],
     "PreCompact": [
