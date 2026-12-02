@@ -426,6 +426,17 @@ Where Volta owns node and pnpm (`VOLTA_FEATURE_PNPM`, c03), its pnpm shim refuse
 the pnpm stage is skipped and the volta stage moves Volta's default node and pnpm to the newest release
 on their major, under the same never-down rule (`test-update-all-volta.zsh`).
 
+Running apps: `update-all` (and `bu`) never quits or replaces an app that is running. Right before
+each cask it reads the apps that cask installs (its `app` artifacts, or for a pkg cask such as
+Tailscale, Okta Verify or Zoom the apps its installer receipts list) and holds the cask back when
+LaunchServices (`lsappinfo`) reports one of them running; a helper inside an app does not count, and
+when what runs cannot be read every cask with an app is held. The end of the run lists the held casks
+with how long each has been outdated (`~/.local/state/update-all/cask-outdated-since`) and asks which to
+upgrade now; Enter picks none, and with no terminal nothing is asked. Per-device settings live in
+`~/.config/update-all/config.zsh`, which is never committed: copy `update-all.config.example.zsh` there
+to upgrade running apps anyway (`UPDATE_ALL_RUNNING_APPS=upgrade`) or to set one cask to never, hold or
+upgrade (`test-update-all-casks.zsh`).
+
 A machine can decline optional steps for good: `MACHINE_SKIP_STEPS` in `machine-label.sh` (c03 declines step 14), which both the run and `--check` leave out unless `--steps` names them.
 
 The script is idempotent: a second run installs nothing and writes nothing. A file that already

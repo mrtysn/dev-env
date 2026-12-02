@@ -5,9 +5,3 @@
 export VOLTA_HOME="$HOME/.volta"
 export VOLTA_FEATURE_PNPM=1
 export PATH="$VOLTA_HOME/bin:$PATH"
-
-# How uall upgrades these casks on this Mac (modes: see _update-all-cask-mode in .zshrc.base).
-# Any other cask is upgraded as brew does, running or not.
-typeset -gA UPDATE_ALL_CASK_MODES=(
-  opera  never   # installs its own updates
-)

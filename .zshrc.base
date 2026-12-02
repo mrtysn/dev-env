@@ -509,71 +509,204 @@ _update-all-brew-same-version-casks() {
     | .name' 2>/dev/null
 }
 
-# How this Mac upgrades a cask, set per machine in ~/.zshrc.<label>:
-#   typeset -gA UPDATE_ALL_CASK_MODES=(opera never docker-desktop ask)
-#   never  uall never upgrades it: the app installs its own updates, and Homebrew can go on
-#          offering a build its vendor has withdrawn (opera).
-#   ask    while its app runs, uall asks before brew quits and replaces it; with no answer
-#          but y, or no terminal, it is held back and named under "Needs attention". A closed
-#          app is upgraded without asking.
-# A cask not listed is upgraded as brew does, running or not.
-_update-all-cask-mode() {
-  print -r -- "${UPDATE_ALL_CASK_MODES[$1]-}"
-}
-
-# True when a process runs from inside one of the cask's installed apps. Read from the app
-# bundle, not from the cask's `uninstall quit:` list, which many casks do not have.
-_update-all-cask-app-running() {
-  local procs app
-  procs=$(ps -axo comm= 2>/dev/null) || return 1
-  for app in ${(f)"$(brew info --cask --json=v2 "$1" 2>/dev/null | jq -r '.casks[0].artifacts[]
-      | objects | .app? // empty | .[] | if type == "string" then . else .target // empty end')"}; do
-    [[ $app == /* ]] || app=/Applications/$app
-    [[ $'\n'$procs$'\n' == *$'\n'${(b)app}/Contents/* ]] && return 0
+# Per-device update-all settings. They live in a file that stays on the machine and is never
+# committed: ${XDG_CONFIG_HOME:-~/.config}/update-all/config.zsh (UPDATE_ALL_CONFIG overrides the
+# path). update-all.config.example.zsh in dev-env shows every key. Fills the caller's
+# UPDATE_ALL_CASK_MODES (assoc) and UPDATE_ALL_RUNNING_APPS, which the caller declares local.
+#   UPDATE_ALL_RUNNING_APPS  hold (default): a cask whose app is running is not upgraded, and is
+#                            offered at the end of the run. upgrade: brew quits, replaces and
+#                            reopens running apps, as plain `brew upgrade` does.
+#   UPDATE_ALL_CASK_MODES    per cask, overriding the above: never (uall never upgrades it),
+#                            hold, or upgrade. opera is never by default: it installs its own
+#                            updates, and Homebrew can go on offering a build its vendor withdrew.
+_update-all-load-config() {
+  local f=${UPDATE_ALL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/update-all/config.zsh} k
+  UPDATE_ALL_CASK_MODES=(opera never)
+  UPDATE_ALL_RUNNING_APPS=hold
+  if [[ -f $f ]] && ! source "$f"; then
+    print -u2 "update-all: $f failed to load; using the defaults (hold running apps)"
+    UPDATE_ALL_CASK_MODES=(opera never)
+    UPDATE_ALL_RUNNING_APPS=hold
+  fi
+  if [[ $UPDATE_ALL_RUNNING_APPS != (hold|upgrade) ]]; then
+    print -u2 "update-all: UPDATE_ALL_RUNNING_APPS is '$UPDATE_ALL_RUNNING_APPS' in $f; use hold or upgrade. Holding running apps."
+    UPDATE_ALL_RUNNING_APPS=hold
+  fi
+  for k in ${(k)UPDATE_ALL_CASK_MODES}; do
+    [[ ${UPDATE_ALL_CASK_MODES[$k]} == (never|hold|upgrade) ]] && continue
+    print -u2 "update-all: cask mode '${UPDATE_ALL_CASK_MODES[$k]}' for $k in $f is not never, hold or upgrade; holding it while it runs."
+    UPDATE_ALL_CASK_MODES[$k]=hold
   done
-  return 1
 }
 
-# Prints why uall holds a cask back this run (never, running), or nothing to upgrade it.
-# Asks for an `ask` cask whose app runs.
-_update-all-cask-hold-reason() {
-  local key
-  case $(_update-all-cask-mode $1) in
-    never) print never ;;
-    ask)
-      _update-all-cask-app-running $1 || return 0
-      if [[ -t 0 ]]; then
-        read -k 1 "key?==> $1 is running; upgrading quits and replaces it. Upgrade it now? [y/N] " </dev/tty >/dev/tty 2>&1 || key=n
-        print >/dev/tty
+# never, hold or upgrade for a cask: its own mode, else the running-apps default.
+_update-all-cask-mode() {
+  print -r -- "${UPDATE_ALL_CASK_MODES[$1]:-${UPDATE_ALL_RUNNING_APPS:-hold}}"
+}
+
+# The app bundles casks install, as "token<TAB>/absolute/path.app" lines, from `brew info --cask
+# --json=v2` on stdin: each `app` artifact, and for a pkg cask (tailscale-app, okta-verify, zoom)
+# the top-level apps its installer receipts list (`uninstall pkgutil:`, ids or patterns).
+_update-all-cask-app-paths() {
+  local token kind val pkg vol loc f p
+  jq -r '.casks[] | .token as $t | .artifacts[] | objects |
+      ((.app? // empty | if (.[1]|type) == "object" then .[1].target else (.[0]|split("/")|last) end
+          | "\($t)\tapp\t\(.)"),
+       (.uninstall? // empty | .[] | objects | .pkgutil? // empty
+          | (if type == "array" then .[] else . end) | "\($t)\tpkg\t\(.)"))' 2>/dev/null |
+  while IFS=$'\t' read -r token kind val; do
+    if [[ $kind == app ]]; then
+      [[ $val == /* ]] || val=/Applications/$val
+      print -r -- "$token"$'\t'"$val"
+      continue
+    fi
+    for pkg in ${(f)"$(pkgutil --pkgs="$val" 2>/dev/null)"}; do
+      vol=$(pkgutil --pkg-info "$pkg" 2>/dev/null | sed -n 's/^volume: //p')
+      loc=$(pkgutil --pkg-info "$pkg" 2>/dev/null | sed -n 's/^location: //p')
+      for f in ${(f)"$(pkgutil --files "$pkg" 2>/dev/null)"}; do
+        [[ $f == *.app && $f != *.app/* && ${f:t} != ._* ]] || continue
+        p="/$vol/$loc/$f"
+        while [[ $p == *//* ]]; do p=${p//\/\//\/}; done
+        print -r -- "$token"$'\t'"$p"
+      done
+    done
+  done
+}
+
+# Bundle paths of the apps running in this login session, one per line, from LaunchServices. A
+# process inside an app that is not the app (a native-messaging helper, an XPC service) has a
+# path of its own or none, so it never makes the app count as running. Fails outside a GUI session.
+_update-all-running-apps() {
+  local out
+  out=$(lsappinfo list 2>/dev/null) && [[ -n $out ]] || return 1
+  print -r -- "$out" | sed -n 's/^ *bundle path="\(.*\)"$/\1/p'
+}
+
+# The first day brew listed each cask outdated, as "token<TAB>day" (days since the epoch) in a
+# state file; casks given here keep their day or start today, any other drops out.
+_update-all-record-outdated-since() {
+  zmodload zsh/datetime
+  local f=${XDG_STATE_HOME:-$HOME/.local/state}/update-all/cask-outdated-since t d
+  local -A since
+  if [[ -f $f ]]; then
+    while IFS=$'\t' read -r t d; do [[ -n $t ]] && since[$t]=$d; done < "$f"
+  fi
+  mkdir -p "${f:h}" || return 1
+  { for t; do print -r -- "$t"$'\t'"${since[$t]:-$(( EPOCHSECONDS / 86400 ))}"; done } >| "$f"
+}
+
+# Days since brew first listed the cask outdated; nothing when unknown.
+_update-all-cask-outdated-days() {
+  zmodload zsh/datetime
+  local f=${XDG_STATE_HOME:-$HOME/.local/state}/update-all/cask-outdated-since t d
+  [[ -f $f ]] || return 0
+  while IFS=$'\t' read -r t d; do
+    [[ $t == $1 ]] && { print $(( EPOCHSECONDS / 86400 - d )); return 0 }
+  done < "$f"
+}
+
+# Upgrades the given casks one at a time. One whose app is running is held back, unless its mode
+# is upgrade; the check runs right before that cask, so an app opened while the run goes on is
+# still spared, and all are downloaded first, so the gap between check and replace is the install
+# alone. When it cannot tell what runs (no GUI session), every cask with an app is held. Held casks
+# are named, and written as "token<TAB>running|unknown<TAB>1 when it declares its own updater"
+# to $UPDATE_ALL_HELD_FILE, from which the end of the run offers them.
+_update-all-upgrade-casks() {
+  (( $# )) || return 0
+  local json token line p out r rc=0
+  local -A paths auto
+  local -a held=() running
+  json=$(brew info --cask --json=v2 "$@" 2>/dev/null) || json=
+  for line in ${(f)"$(print -r -- "$json" | _update-all-cask-app-paths)"}; do
+    paths[${line%%$'\t'*}]+="${line#*$'\t'}"$'\n'
+  done
+  for line in ${(f)"$(print -r -- "$json" | jq -r '.casks[] | select(.auto_updates == true) | .token' 2>/dev/null)"}; do
+    auto[$line]=1
+  done
+  brew fetch --cask "$@"
+  for token; do
+    if [[ $(_update-all-cask-mode $token) != upgrade ]] && [[ -z $json || -n ${paths[$token]} ]]; then
+      if ! out=$(_update-all-running-apps) || [[ -z $json ]]; then
+        held+=("$token"$'\t'unknown$'\t'"${auto[$token]:-0}")
+        continue
       fi
-      [[ $key == [yY] ]] || print running ;;
-  esac
+      running=(${(f)out})
+      for p in ${(f)paths[$token]}; do
+        if (( ${running[(Ie)$p]} )); then
+          held+=("$token"$'\t'running$'\t'"${auto[$token]:-0}")
+          continue 2
+        fi
+      done
+    fi
+    _update-all-brew-run --cask $token; r=$?
+    (( r == 130 )) && return 130
+    (( r )) && rc=$r
+  done
+  if (( ${#held} )); then
+    print "held back while their app runs (offered at the end of the run): ${(j:, :)${held%%$'\t'*}}"
+    [[ -n ${UPDATE_ALL_HELD_FILE-} ]] && print -rl -- $held >> "$UPDATE_ALL_HELD_FILE"
+  fi
+  return $rc
 }
 
-# `brew upgrade`, leaving out the casks above: when any is held, formulae are upgraded as a
-# group and the other outdated casks by name.
+# `brew upgrade`: formulae as a group, then the outdated unpinned casks one at a time through the
+# hold above, leaving out casks whose mode is never and casks brew lists although the installed
+# version is the offered one.
 _update-all-brew-upgrade() {
-  local -a held=(${(f)"$(_update-all-brew-same-version-casks)"})
+  local -a same=(${(f)"$(_update-all-brew-same-version-casks)"})
   local -a outdated=(${(f)"$(brew outdated --cask --json=v2 2>/dev/null \
     | jq -r '.casks[] | select(.pinned | not) | .name')"})
-  local -a never=() running=()
-  local token
-  for token in ${outdated:|held}; do
-    case $(_update-all-cask-hold-reason $token) in
-      never) never+=($token) ;;
-      running) running+=($token) ;;
-    esac
+  local -a never=() casks=()
+  local token rc=0
+  _update-all-record-outdated-since $outdated
+  for token in ${outdated:|same}; do
+    if [[ $(_update-all-cask-mode $token) == never ]]; then never+=($token); else casks+=($token); fi
   done
-  (( ${#held} + ${#never} + ${#running} )) || { _update-all-brew-run; return }
-  (( ${#held} )) && print "held back, installed version is the one offered: ${(j:, :)held}"
+  (( ${#same} )) && print "held back, installed version is the one offered: ${(j:, :)same}"
   (( ${#never} )) && print "left to its own updater: ${(j:, :)never}"
-  (( ${#running} )) && print "Action needed: held back while running, quit it and run uall again: ${(j:, :)running}"
-  local -a casks=(${${${outdated:|held}:|never}:|running})
-  local rc=0
   _update-all-brew-run --formula || rc=$?
   (( rc == 130 )) && return $rc
-  if (( ${#casks} )); then _update-all-brew-run --cask $casks || rc=$?; fi
+  _update-all-upgrade-casks $casks || rc=$?
   return $rc
+}
+
+# The casks held back this run because their app was running, from the file $1, numbered with how
+# long each has been outdated. On a terminal it asks which to upgrade now: brew quits, replaces and
+# reopens each, its output appended to the log $2. Enter picks none. With no terminal it names them.
+_update-all-offer-held() {
+  local file=$1 log=$2 t r a i days note line w
+  local -a tokens=() picks=()
+  [[ -s $file ]] || return 0
+  while IFS=$'\t' read -r t r a; do
+    (( ${tokens[(Ie)$t]} )) && continue
+    tokens+=($t)
+    days=$(_update-all-cask-outdated-days $t)
+    case $days in
+      '') note="" ;;
+      0) note="outdated since today" ;;
+      1) note="outdated 1 day" ;;
+      *) note="outdated $days days" ;;
+    esac
+    [[ $r == unknown ]] && note+="${note:+, }could not tell whether it runs"
+    [[ $a == 1 ]] && note+="${note:+, }has its own updater"
+    line+=$(printf '  %d  %-24s %s' ${#tokens} $t "$note")$'\n'
+  done < "$file"
+  print; print -P "%B==> Held back while running%b"
+  print -rn -- "$line"
+  if [[ ! -t 0 ]]; then
+    print "  Quit them and run uall again, or run uall in a terminal to pick them."
+    return 0
+  fi
+  read -r "line?Upgrade now? brew quits, replaces and reopens each. Numbers (1 3), a = all, Enter = none: " || return 0
+  for w in ${=line}; do
+    if [[ $w == [aA] ]]; then picks=($tokens); break
+    elif [[ $w == <-> ]] && (( w >= 1 && w <= ${#tokens} )); then picks+=(${tokens[w]})
+    else print "  '$w' is not one of the numbers; skipped"
+    fi
+  done
+  picks=(${(u)picks})
+  (( ${#picks} )) || return 0
+  script -q -a -F "$log" zsh -fc "$(typeset -f _update-all-brew-run); _update-all-brew-run --cask ${(j: :)${(q)picks}}"
 }
 
 # Spotify overwrites spicetify's patch when it updates itself, and a new spicetify
@@ -796,11 +929,7 @@ _update-all-upgrade-manual-update-casks() {
   local line
   for line in "${(@f)$(_update-all-manual-update-steps)}"; do
     (( ${outdated[(Ie)${line%%$'\t'*}]} )) || continue
-    case $(_update-all-cask-hold-reason ${line%%$'\t'*}) in
-      never) ;;
-      running) print "Action needed: held back while running, quit it and run uall again: ${line%%$'\t'*}" ;;
-      *) todo+=(${line%%$'\t'*}) ;;
-    esac
+    [[ $(_update-all-cask-mode ${line%%$'\t'*}) == never ]] || todo+=(${line%%$'\t'*})
   done
   (( ${#todo} )) || return 0
   brew upgrade --cask --greedy $todo
@@ -1063,7 +1192,8 @@ update-all() {
   local -a stage_fns=(
     _mas-signed-in _update-all-mas-upgrade _update-all-stage _update-all-brew-upgrade
     _update-all-brew-run _update-all-brew-same-version-casks
-    _update-all-cask-mode _update-all-cask-app-running _update-all-cask-hold-reason
+    _update-all-cask-mode _update-all-cask-app-paths _update-all-running-apps
+    _update-all-record-outdated-since _update-all-upgrade-casks
     _update-all-manual-update-steps _update-all-upgrade-manual-update-casks
     _update-all-spicetify-reapply _update-all-local-builds
     _pnpm-migrate-globals _pnpm-global-manifests _pnpm-shims-broken _pnpm-fix-shims
@@ -1084,8 +1214,14 @@ update-all() {
   fi
   for fn in $optional_stage_fns; do (( $+functions[$fn] )) && stage_fns+=($fn); done
   local stage_env="$(typeset -f $stage_fns)"
-  # The per-machine cask modes from ~/.zshrc.<label>, which the stage shells do not source.
-  (( $+parameters[UPDATE_ALL_CASK_MODES] )) && stage_env+=$'\n'"$(typeset -p UPDATE_ALL_CASK_MODES)"
+  # This device's settings (see _update-all-load-config), passed to the stage shells, which read
+  # no config of their own. Local here, so a global left by an older ~/.zshrc.<label> is ignored.
+  local -A UPDATE_ALL_CASK_MODES
+  local UPDATE_ALL_RUNNING_APPS
+  _update-all-load-config
+  stage_env+=$'\n'"$(typeset -p UPDATE_ALL_CASK_MODES UPDATE_ALL_RUNNING_APPS)"
+  # The brew stage names here the casks it held back because their app was running.
+  local held_file="$run_dir/held-casks.tsv"
 
   # Slow network lookups no stage depends on run alongside the updates.
   softwareupdate -l 2>&1 | sed -n 's/^\* Label: //p' > "$run_dir/report-softwareupdate.txt" &
@@ -1101,7 +1237,7 @@ update-all() {
     _update-all-watch-for-question "$run_dir/$stage.log" $stage &
     watch_pid=$!
     # -F: the log is written as the output arrives, which the watcher reads
-    script -q -F "$run_dir/$stage.log" zsh -c "$stage_env; zmodload zsh/datetime; export ZSH=${(q)ZSH} ZSH_CUSTOM=${(q)ZSH_CUSTOM} ZSH_CACHE_DIR=${(q)ZSH_CACHE_DIR} OMZ_UPDATE_DAYS=${(q)omz_days} OMZ_UPDATE_VERBOSE=${(q)omz_verbose} OMZ_UPDATE_COOLDOWN=${(q)omz_cooldown} UPDATE_ALL_MAS_SUDO=$mas_sudo; trap 'exit 130' INT; _update-all-stage $stage"
+    script -q -F "$run_dir/$stage.log" zsh -c "$stage_env; zmodload zsh/datetime; export ZSH=${(q)ZSH} ZSH_CUSTOM=${(q)ZSH_CUSTOM} ZSH_CACHE_DIR=${(q)ZSH_CACHE_DIR} OMZ_UPDATE_DAYS=${(q)omz_days} OMZ_UPDATE_VERBOSE=${(q)omz_verbose} OMZ_UPDATE_COOLDOWN=${(q)omz_cooldown} UPDATE_ALL_MAS_SUDO=$mas_sudo UPDATE_ALL_HELD_FILE=${(q)held_file}; trap 'exit 130' INT; _update-all-stage $stage"
     rc=$?
     kill $watch_pid
     stage_secs[$stage]=$(( EPOCHSECONDS - start ))
@@ -1167,6 +1303,10 @@ update-all() {
     print -r -- "${bodies[$i]}" | sed 's/^/    /'
   done
 
+  # Last, so the question is the final thing on screen; picked upgrades land in brew.log, which
+  # the upgrade history below reads.
+  _update-all-offer-held "$held_file" "$run_dir/brew.log"
+
   print; print "Logs: $run_dir"
 
   # Copy this run's upgrades into upgrades.tsv beside the logs, which the pruning
@@ -1183,6 +1323,21 @@ update-all() {
   return $failed
 }
 
+# bu: brew update and upgrade with update-all's cask rules (this device's config, casks whose app
+# is running held back and offered at the end), without update-all's other stages and logs.
+bu() {
+  emulate -L zsh
+  local -A UPDATE_ALL_CASK_MODES
+  local UPDATE_ALL_RUNNING_APPS UPDATE_ALL_HELD_FILE tmp rc=0
+  _update-all-load-config
+  tmp=$(mktemp -d) || return 1
+  UPDATE_ALL_HELD_FILE=$tmp/held-casks.tsv
+  brew update && _update-all-brew-upgrade || rc=$?
+  (( rc == 130 )) || _update-all-offer-held "$UPDATE_ALL_HELD_FILE" "$tmp/brew.log"
+  command rm -rf -- "$tmp"
+  return $rc
+}
+
 # ─── Aliases: Git ───────────────────────────────────────────────────────────────
 # fancy git log
 alias gitlog="git log --graph --format=format:'%C(bold blue)%h%C(reset) - %C(bold green)(%ar)%C(reset) %C(white)%an%C(reset)%C(bold yellow)%d%C(reset) %C(dim white)- %s%C(reset)' --all"
@@ -1193,7 +1348,6 @@ alias gitito="gitit branch main"
 # ─── Aliases: Utilities ─────────────────────────────────────────────────────────
 alias history="history 1"           # history size fix
 alias python='python3'
-alias bu='brew update && brew upgrade'
 alias uall='update-all'
 alias chrome="open -a 'Google Chrome'"
 
