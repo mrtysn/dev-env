@@ -1325,6 +1325,8 @@ update-all() {
 
 # bu: brew update and upgrade with update-all's cask rules (this device's config, casks whose app
 # is running held back and offered at the end), without update-all's other stages and logs.
+# bu was an alias once; a shell that still has it would expand it inside the line below.
+unalias bu 2>/dev/null
 bu() {
   emulate -L zsh
   local -A UPDATE_ALL_CASK_MODES
