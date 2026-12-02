@@ -154,8 +154,8 @@ offer() { PATH=$tmp/bin:$PATH zsh -fc "$defs; _update-all-offer-held $tmp/held $
 offer_tty() { command rm -f -- $tmp/offer.log; { sleep 2; print -r -- "$1"; sleep 2 } | PATH=$tmp/bin:$PATH \
   script -q /dev/null zsh -fc "$defs; _update-all-offer-held $tmp/held $tmp/offer.log" 2>&1 | tr -d '\r' }
 out=$(offer)
-check "held casks are listed, numbered, with days outdated" eval '[[ $out == *"1  docker-desktop"*"outdated 5 days"* ]]'
-check "a cask with its own updater says so" eval '[[ $out == *"2  zoom"*"outdated since today, has its own updater"* ]]'
+check "held casks are listed, numbered, with days outdated" eval '[[ $out == *"1  docker-desktop"*"5 days"* ]]'
+check "a cask with its own updater says so" eval '[[ $out == *"2  zoom"*"since today, self-updates"* ]]'
 check "with no terminal nothing is asked or upgraded" eval '[[ $out == *"Quit them and run uall again"* && $out != *"args: upgrade"* ]]'
 out=$(offer_tty 2)
 check "on a terminal it asks which to upgrade" eval '[[ $out == *"Numbers (1 3), a = all, Enter = none"* ]]'

@@ -674,30 +674,34 @@ _update-all-brew-upgrade() {
 # long each has been outdated. On a terminal it asks which to upgrade now: brew quits, replaces and
 # reopens each, its output appended to the log $2. Enter picks none. With no terminal it names them.
 _update-all-offer-held() {
-  local file=$1 log=$2 t r a i days note line w
-  local -a tokens=() picks=()
+  local file=$1 log=$2 t r a i days note line w width=0
+  local -a tokens=() notes=() picks=()
   [[ -s $file ]] || return 0
   while IFS=$'\t' read -r t r a; do
     (( ${tokens[(Ie)$t]} )) && continue
     tokens+=($t)
+    (( ${#t} > width )) && width=${#t}
     days=$(_update-all-cask-outdated-days $t)
     case $days in
       '') note="" ;;
-      0) note="outdated since today" ;;
-      1) note="outdated 1 day" ;;
-      *) note="outdated $days days" ;;
+      0) note="since today" ;;
+      1) note="1 day" ;;
+      *) note="$days days" ;;
     esac
-    [[ $r == unknown ]] && note+="${note:+, }could not tell whether it runs"
-    [[ $a == 1 ]] && note+="${note:+, }has its own updater"
-    line+=$(printf '  %d  %-24s %s' ${#tokens} $t "$note")$'\n'
+    [[ $r == unknown ]] && note+="${note:+, }unsure if it runs"
+    [[ $a == 1 ]] && note+="${note:+, }self-updates"
+    notes+=("$note")
   done < "$file"
-  print; print -P "%B==> Held back while running%b"
-  print -rn -- "$line"
+  print; print -P "%B==> Held back while running%b (how long outdated)"
+  for i in {1..${#tokens}}; do
+    printf '  %d  %-*s  %s\n' $i $width ${tokens[i]} "${notes[i]}"
+  done
   if [[ ! -t 0 ]]; then
     print "  Quit them and run uall again, or run uall in a terminal to pick them."
     return 0
   fi
-  read -r "line?Upgrade now? brew quits, replaces and reopens each. Numbers (1 3), a = all, Enter = none: " || return 0
+  print "  Upgrading one makes brew quit, replace and reopen it."
+  read -r "line?Upgrade now? Numbers (1 3), a = all, Enter = none: " || return 0
   for w in ${=line}; do
     if [[ $w == [aA] ]]; then picks=($tokens); break
     elif [[ $w == <-> ]] && (( w >= 1 && w <= ${#tokens} )); then picks+=(${tokens[w]})
