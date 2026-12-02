@@ -723,17 +723,20 @@ _update-all-stage() {
 
 # The owner's own Mac apps, as `own-apps` lists them from tools/apps.txt for this machine's
 # profile (one reader shared with tools/install-apps.zsh). Each repo fast-forwards its default
-# branch (origin/HEAD, else main) once, and every app in it rebuilds with its listed command only
-# when HEAD moved; a repo on another branch, with uncommitted changes, or diverged from origin is
-# left untouched and reported.
+# branch (origin/HEAD, else main) once; a repo on another branch, with uncommitted changes, or
+# diverged from origin is left untouched and reported. An app rebuilds with its listed command
+# whenever the commit that last touched it differs from the stamp of its last good build
+# (state dir tools/app-builds), so local commits, a hand pull and a failed build are all caught,
+# not only a pull by this stage. An app with no stamp is stamped, not built: it is already installed.
 _update-all-local-builds() {
   local PATH="$HOME/bin:$PATH"
   (( $+commands[own-apps] )) || { echo "Error: own-apps not found in ~/bin; run tools/install.sh"; return 1; }
   local rows
   rows=$(own-apps) || { echo "Error: own-apps failed; see above"; return 1; }
-  local -A state    # git root -> up-to-date | moved | skipped
-  local -A head_before
-  local name repo profile dir root cmd installed before rc=0 branch trunk
+  local stamps="${XDG_STATE_HOME:-$HOME/.local/state}/tools/app-builds"
+  mkdir -p "$stamps" || return 1
+  local -A state    # git root -> ok | skipped
+  local name repo profile dir root cmd installed rc=0 branch trunk cur old stamp
   while IFS=$'\t' read -r name repo profile dir root cmd installed; do
     if [[ $root == - ]]; then
       echo "$name: no repo at $dir, skipping"; continue
@@ -747,25 +750,34 @@ _update-all-local-builds() {
       elif [[ -n "$(git -C "$root" status --porcelain)" ]]; then
         state[$root]=skipped
         echo "Action needed: $name has uncommitted changes; not pulled"
+      elif ! git -C "$root" pull --ff-only -q; then
+        state[$root]=skipped
+        echo "Action needed: $name main cannot fast-forward to origin; pull and rebuild by hand"; rc=1
       else
-        before=$(git -C "$root" rev-parse HEAD)
-        head_before[$root]=$before
-        if ! git -C "$root" pull --ff-only -q; then
-          state[$root]=skipped
-          echo "Action needed: $name main cannot fast-forward to origin; pull and rebuild by hand"; rc=1
-        elif [[ "$(git -C "$root" rev-parse HEAD)" == "$before" ]]; then
-          state[$root]=up-to-date
-        else
-          state[$root]=moved
-        fi
+        state[$root]=ok
       fi
     fi
-    case ${state[$root]} in
-      up-to-date) echo "$name: up to date" ;;
-      moved)
-        echo "$name: pulled ${head_before[$root]:0:7}..$(git -C "$root" rev-parse --short HEAD), rebuilding"
-        ( cd "$dir" && eval "$cmd" ) || { echo "Error: $name build failed; see this stage's log"; rc=1; } ;;
-    esac
+    [[ ${state[$root]} == ok ]] || continue
+    # The commit that last touched the app: HEAD when it is the whole repo, else its subfolder's last commit.
+    if [[ ${dir:A} == ${root:A} ]]; then
+      cur=$(git -C "$root" rev-parse HEAD)
+    else
+      cur=$(git -C "$root" log -1 --format=%H -- "$dir")
+    fi
+    stamp="$stamps/${name//[^A-Za-z0-9._-]/_}"
+    old=""; [[ -f $stamp ]] && old=$(<"$stamp")
+    if [[ -z $old ]]; then
+      print -r -- "$cur" >| "$stamp"; echo "$name: no build stamp yet, stamped at ${cur:0:7} without rebuilding"
+    elif [[ $old == $cur ]]; then
+      echo "$name: up to date"
+    else
+      echo "$name: built from ${old:0:7}, now ${cur:0:7}, rebuilding"
+      if ( cd "$dir" && eval "$cmd" ); then
+        print -r -- "$cur" >| "$stamp"
+      else
+        echo "Error: $name build failed; see this stage's log"; rc=1
+      fi
+    fi
   done <<< "$rows"
   return $rc
 }
