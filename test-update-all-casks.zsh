@@ -58,7 +58,8 @@ case $1 in
     done
     print -r -- "{\"casks\":[${(j:,:)out}]}" ;;
   fetch) print "fetched ${@[3,-1]}" ;;
-  upgrade) print "args: $*" ;;
+  # argv: one field per argument, so two casks passed as one name ("a\ b") show as a single field.
+  upgrade) print "args: $*"; print -r -- "argv: ${(j:|:)@}" ;;
 esac
 EOF
 # LaunchServices: a helper inside Renamed.app and an app at newer's source name are running,
@@ -115,6 +116,8 @@ out=$(FAKE_RUNNING=Docker.app run)
 check "a running app is held back" eval '! upgraded docker-desktop && held docker-desktop running'
 check "and named in the stage" eval '[[ $out == *"held back while their app runs"*docker-desktop* ]]'
 check "the other casks are still upgraded" eval 'upgraded zoom && upgraded newer && upgraded somefont'
+out=$(FAKE_RUNNING=Docker.app,zoom.us.app run)
+check "every held cask is named in the stage" eval '[[ $out == *"(offered at the end of the run): docker-desktop, zoom"* ]]'
 
 out=$(FAKE_RUNNING=zoom.us.app run)
 check "a pkg cask's running app, found through its receipt, is held" eval '! upgraded zoom && held zoom running'
@@ -172,7 +175,7 @@ check "into the run's log" grep -q 'args: upgrade --no-ask --cask zoom' $tmp/off
 out=$(offer_tty '')
 check "Enter upgrades nothing" eval '[[ $out != *"args: upgrade"* ]]'
 out=$(offer_tty a)
-check "a upgrades them all" eval '[[ $out == *"args: upgrade --no-ask --cask docker-desktop zoom"* ]]'
+check "a upgrades them all, each cask its own argument" eval '[[ $out == *"argv: upgrade|--no-ask|--cask|docker-desktop|zoom"* ]]'
 out=$(offer_tty '9 x')
 check "an answer that is not a listed number is skipped" eval '[[ $out == *"'"'"'9'"'"' is not one of the numbers"* && $out != *"args: upgrade"* ]]'
 print -l "zoom"$'\t'running$'\t'1 >| $tmp/held

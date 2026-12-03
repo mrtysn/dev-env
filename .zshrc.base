@@ -648,7 +648,7 @@ _update-all-upgrade-casks() {
     (( r )) && rc=$r
   done
   if (( ${#held} )); then
-    print "held back while their app runs (offered at the end of the run): ${(j:, :)${held%%$'\t'*}}"
+    print "held back while their app runs (offered at the end of the run): ${(j:, :)${(@)held%%$'\t'*}}"
     [[ -n ${UPDATE_ALL_HELD_FILE-} ]] && print -rl -- $held >> "$UPDATE_ALL_HELD_FILE"
   fi
   return $rc
@@ -720,7 +720,9 @@ _update-all-offer-held() {
   done
   picks=(${(u)picks})
   (( ${#picks} )) || return 0
-  script -q -a -F "$log" zsh -fc "$(typeset -f _update-all-brew-run); _update-all-brew-run --cask ${(j: :)${(q)picks}}"
+  # (@): inside double quotes an array is otherwise joined before (q), and the casks reach brew
+  # as one name, "firefox\ mos".
+  script -q -a -F "$log" zsh -fc "$(typeset -f _update-all-brew-run); _update-all-brew-run --cask ${(j: :)${(@q)picks}}"
 }
 
 # Spotify overwrites spicetify's patch when it updates itself, and a new spicetify
