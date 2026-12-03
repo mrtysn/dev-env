@@ -280,6 +280,16 @@
       {
         "hooks": [
           {
+            "command": "f=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\"; [ -r \"$f\" ] && . \"$f\"; [ -n \"${AGENTS_SHARED_DIR:-}\" ] && [ -x \"$AGENTS_SHARED_DIR/hooks/block-pgrep-wait-loop.py\" ] && exec \"$AGENTS_SHARED_DIR/hooks/block-pgrep-wait-loop.py\"; echo \"block-pgrep-wait-loop.py unavailable: set AGENTS_SHARED_DIR in ${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh (see dev-env/agents/claude/paths.local.sh.example)\" >&2; exit 2",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash|Monitor"
+      },
+      {
+        "hooks": [
+          {
             "command": "f=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\"; [ -r \"$f\" ] && . \"$f\"; [ -n \"${AGENTS_SHARED_DIR:-}\" ] && [ -x \"$AGENTS_SHARED_DIR/hooks/require-user-quote-before-session-message.py\" ] && exec \"$AGENTS_SHARED_DIR/hooks/require-user-quote-before-session-message.py\"; echo \"require-user-quote-before-session-message.py unavailable: set AGENTS_SHARED_DIR in ${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\" >&2; exit 2",
             "timeout": 10,
             "type": "command"
