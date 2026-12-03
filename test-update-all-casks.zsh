@@ -21,7 +21,7 @@ check() {  # check <label> <condition...>
 fns=(_update-all-load-config _update-all-cask-mode _update-all-cask-app-paths _update-all-running-apps
   _update-all-record-outdated-since _update-all-cask-outdated-days _update-all-upgrade-casks
   _update-all-brew-upgrade _update-all-brew-run _update-all-brew-same-version-casks
-  _update-all-offer-held bu)
+  _update-all-notify-waiting _update-all-offer-held bu)
 for fn in $fns; do
   body=$(sed -n "/^$fn() {\$/,/^}\$/p" "$base")
   [[ -n $body ]] || { print -u2 "$fn not found in $base"; exit 1 }
@@ -81,9 +81,14 @@ case $1 in
   --files) print -l ._zoom.us.app zoom.us.app zoom.us.app/Contents zoom.us.app/Contents/Frameworks/Helper.app ;;
 esac
 EOF
+# Notifications are appended to $FAKE_NOTIFY_LOG instead of shown.
+cat > $tmp/bin/terminal-notifier <<'EOF'
+#!/bin/zsh
+print -r -- "$*" >> $FAKE_NOTIFY_LOG
+EOF
 chmod +x $tmp/bin/*
 
-export XDG_STATE_HOME=$tmp/state UPDATE_ALL_CONFIG=$tmp/config.zsh
+export XDG_STATE_HOME=$tmp/state UPDATE_ALL_CONFIG=$tmp/config.zsh FAKE_NOTIFY_LOG=$tmp/notified
 setup='typeset -A UPDATE_ALL_CASK_MODES; typeset UPDATE_ALL_RUNNING_APPS; _update-all-load-config'
 defs=$(for fn in $fns; do sed -n "/^$fn() {\$/,/^}\$/p" "$base"; done)
 # One brew upgrade with $1 as the config file's text; the held file is $tmp/held.
@@ -151,14 +156,17 @@ check "days outdated are counted" test "$out" = 5
 # The offer at the end of the run.
 print -l "docker-desktop"$'\t'running$'\t'0 "zoom"$'\t'running$'\t'1 >| $tmp/held
 offer() { PATH=$tmp/bin:$PATH zsh -fc "$defs; _update-all-offer-held $tmp/held $tmp/offer.log" </dev/null 2>&1 }
-offer_tty() { command rm -f -- $tmp/offer.log; { sleep 2; print -r -- "$1"; sleep 2 } | PATH=$tmp/bin:$PATH \
+offer_tty() { command rm -f -- $tmp/offer.log $tmp/notified; { sleep 2; print -r -- "$1"; sleep 2 } | PATH=$tmp/bin:$PATH \
   script -q /dev/null zsh -fc "$defs; _update-all-offer-held $tmp/held $tmp/offer.log" 2>&1 | tr -d '\r' }
+command rm -f -- $tmp/notified
 out=$(offer)
 check "held casks are listed, numbered, with days outdated" eval '[[ $out == *"1  docker-desktop"*"5 days"* ]]'
 check "a cask with its own updater says so" eval '[[ $out == *"2  zoom"*"since today, self-updates"* ]]'
 check "with no terminal nothing is asked or upgraded" eval '[[ $out == *"Quit them and run uall again"* && $out != *"args: upgrade"* ]]'
+check "with no terminal no notification is sent" test ! -e $tmp/notified
 out=$(offer_tty 2)
-check "on a terminal it asks which to upgrade" eval '[[ $out == *"Numbers (1 3), a = all, Enter = none"* ]]'
+check "on a terminal it asks which to upgrade" eval '[[ $out == *"Numbers (1 2), a = all, Enter = none"* ]]'
+check "and sends a notification naming them" grep -q 'update-all is waiting.*Upgrade held casks now? docker-desktop, zoom' $tmp/notified
 check "and upgrades only the one picked" eval '[[ $out == *"args: upgrade --no-ask --cask zoom"* && $out != *"--cask docker-desktop"* ]]'
 check "into the run's log" grep -q 'args: upgrade --no-ask --cask zoom' $tmp/offer.log
 out=$(offer_tty '')
@@ -167,6 +175,10 @@ out=$(offer_tty a)
 check "a upgrades them all" eval '[[ $out == *"args: upgrade --no-ask --cask docker-desktop zoom"* ]]'
 out=$(offer_tty '9 x')
 check "an answer that is not a listed number is skipped" eval '[[ $out == *"'"'"'9'"'"' is not one of the numbers"* && $out != *"args: upgrade"* ]]'
+print -l "zoom"$'\t'running$'\t'1 >| $tmp/held
+out=$(offer_tty 1)
+check "one held cask is asked as yes or no, with no number it lacks" eval '[[ $out == *"Upgrade it now? 1 = yes, Enter = no"* && $out != *"Numbers ("* ]]'
+check "and 1 upgrades it" eval '[[ $out == *"args: upgrade --no-ask --cask zoom"* ]]'
 
 # bu: the same rules outside update-all.
 print -r -- '' >| $tmp/config.zsh

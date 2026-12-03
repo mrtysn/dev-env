@@ -443,6 +443,16 @@ _update-all-pending-question() {
   print -r -- "$line" | LC_ALL=C grep -E '\(Enter YES or NO\)|Please enter YES or NO|\[[Yy]/[Nn]\]|[Pp]assword[^:]*:[[:space:]]*$'
 }
 
+# One macOS notification titled "update-all is waiting", with the message $1.
+_update-all-notify-waiting() {
+  if (( $+commands[terminal-notifier] )); then
+    terminal-notifier -title "update-all is waiting" -message "$1" >/dev/null 2>&1
+  else
+    osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "update-all is waiting"' \
+      -e 'end run' "$1" >/dev/null 2>&1
+  fi
+}
+
 # Runs beside a stage until killed: one macOS notification each time the stage stops at a question.
 _update-all-watch-for-question() {
   local log=$1 stage=$2 asked=0 question
@@ -451,12 +461,7 @@ _update-all-watch-for-question() {
       asked=0
     elif (( ! asked )); then
       asked=1
-      if (( $+commands[terminal-notifier] )); then
-        terminal-notifier -title "update-all is waiting" -message "$stage asks: $question" >/dev/null 2>&1
-      else
-        osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "update-all is waiting"' \
-          -e 'end run' "$stage asks: $question" >/dev/null 2>&1
-      fi
+      _update-all-notify-waiting "$stage asks: $question"
     fi
   done
 }
@@ -701,7 +706,12 @@ _update-all-offer-held() {
     return 0
   fi
   print "  Upgrading one makes brew quit, replace and reopen it."
-  read -r "line?Upgrade now? Numbers (1 3), a = all, Enter = none: " || return 0
+  _update-all-notify-waiting "Upgrade held casks now? ${(j:, :)tokens}"
+  if (( ${#tokens} == 1 )); then
+    read -r "line?Upgrade it now? 1 = yes, Enter = no: " || return 0
+  else
+    read -r "line?Upgrade now? Numbers (1 ${#tokens}), a = all, Enter = none: " || return 0
+  fi
   for w in ${=line}; do
     if [[ $w == [aA] ]]; then picks=($tokens); break
     elif [[ $w == <-> ]] && (( w >= 1 && w <= ${#tokens} )); then picks+=(${tokens[w]})
