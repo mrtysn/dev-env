@@ -69,7 +69,7 @@ else
   files=()
   for f in ${(f)"$(git -C $here ls-files)"}; do
     f=$here/$f
-    [[ -f $f ]] || continue
+    [[ -f $f && $f != ${0:A} ]] || continue   # not this file: its fixtures hold the bad form
     if [[ ${f:t} == (.zshrc*|*.zsh) ]] || [[ $(head -c 40 -- $f 2>/dev/null) == '#!'*zsh* ]]; then files+=($f); fi
   done
 fi
