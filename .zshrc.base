@@ -938,12 +938,9 @@ _update-all-local-builds() {
       fi
     fi
     [[ ${state[$root]} == ok ]] || continue
-    # The commit that last touched the app: HEAD when it is the whole repo, else its subfolder's last commit.
-    if [[ ${dir:A} == ${root:A} ]]; then
-      cur=$(git -C "$root" rev-parse HEAD)
-    else
-      cur=$(git -C "$root" log -1 --format=%H -- "$dir")
-    fi
+    # The last commit that touched the app's folder. The repo's ws/ page style is left
+    # out: pages read it from the checkout, so a refresh of it needs no rebuild.
+    cur=$(git -C "$dir" log -1 --format=%H -- . ':(top,exclude)ws')
     stamp="$stamps/${name//[^A-Za-z0-9._-]/_}"
     old=""; [[ -f $stamp ]] && old=$(<"$stamp")
     if [[ -z $old ]]; then
