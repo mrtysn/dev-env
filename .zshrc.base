@@ -877,8 +877,12 @@ _update-all-stage() {
 # whenever the commit that last touched it differs from the stamp of its last good build
 # (state dir tools/app-builds), so local commits, a hand pull and a failed build are all caught,
 # not only a pull by this stage. An app with no stamp is stamped, not built: it is already installed.
+# All repos fetch first, eight at a time, so the network waits overlap; each then fast-forwards
+# from what was fetched.
 _update-all-local-builds() {
-  local PATH="$HOME/bin:$PATH"
+  # -x: a plain `local PATH` is not exported, and build commands then run with a bare default PATH
+  # (no /opt/homebrew/bin, so asdf's shims fail with "exec: asdf: not found").
+  local -x PATH="$HOME/bin:$PATH"
   # A pull of the tools repo brings new tools without linking them; its install.sh links them.
   local tools_install=${DEV_ROOT:+$DEV_ROOT/tools/install.sh}
   if (( ! $+commands[own-apps] )) && [[ -x ${tools_install:-} && -x ${tools_install:h}/bin/own-apps ]]; then
@@ -893,6 +897,9 @@ _update-all-local-builds() {
   mkdir -p "$stamps" || return 1
   local -A state    # git root -> ok | skipped
   local name repo profile dir root cmd installed rc=0 branch trunk cur old stamp
+  local -a roots=(${(u)${(f)"$(print -r -- "$rows" | cut -f5)"}:#-}) unfetched
+  (( ${#roots} )) && unfetched=(${(f)"$(print -rN -- $roots \
+    | xargs -0 -n 1 -P 8 sh -c 'git -C "$1" fetch -q 2>/dev/null || printf "%s\n" "$1"' sh)"})
   while IFS=$'\t' read -r name repo profile dir root cmd installed; do
     if [[ $root == - ]]; then
       echo "$name: no repo at $dir, skipping"; continue
@@ -906,7 +913,10 @@ _update-all-local-builds() {
       elif [[ -n "$(git -C "$root" status --porcelain)" ]]; then
         state[$root]=skipped
         echo "Action needed: $name has uncommitted changes; not pulled"
-      elif ! git -C "$root" pull --ff-only -q; then
+      elif (( ${unfetched[(Ie)$root]} )); then
+        state[$root]=skipped
+        echo "Action needed: $name could not fetch from origin; not pulled"; rc=1
+      elif ! git -C "$root" merge --ff-only -q '@{upstream}'; then
         state[$root]=skipped
         echo "Action needed: $name main cannot fast-forward to origin; pull and rebuild by hand"; rc=1
       else
