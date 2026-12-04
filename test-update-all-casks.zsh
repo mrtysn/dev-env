@@ -59,7 +59,7 @@ case $1 in
     print -r -- "{\"casks\":[${(j:,:)out}]}" ;;
   fetch) print "fetched ${@[3,-1]}" ;;
   # argv: one field per argument, so two casks passed as one name ("a\ b") show as a single field.
-  upgrade) print "args: $*"; print -r -- "argv: ${(j:|:)@}" ;;
+  upgrade) print "args: $*"; print -r -- "argv: ${(j:|:)@}"; print -r -- "no-auto-update: ${HOMEBREW_NO_AUTO_UPDATE:-unset}" ;;
 esac
 EOF
 # LaunchServices: a helper inside Renamed.app and an app at newer's source name are running,
@@ -182,6 +182,23 @@ print -l "zoom"$'\t'running$'\t'1 >| $tmp/held
 out=$(offer_tty 1)
 check "one held cask is asked as yes or no, with no number it lacks" eval '[[ $out == *"Upgrade it now? 1 = yes, Enter = no"* && $out != *"Numbers ("* ]]'
 check "and 1 upgrades it" eval '[[ $out == *"args: upgrade --no-ask --cask zoom"* ]]'
+check "without updating Homebrew again" eval '[[ $out == *"no-auto-update: 1"* ]]'
+
+# After the picked casks, the steps that follow an upgrade in the stages run, when defined:
+# unquarantine always, spicetify only when Spotify was picked.
+cat > $tmp/bin/spicetify <<'EOF'
+#!/bin/zsh
+EOF
+chmod +x $tmp/bin/spicetify
+post='_unquarantine-notarized-casks() { print "ran: unquarantine" }; _update-all-spicetify-reapply() { print "ran: spicetify" }'
+offer_post() { command rm -f -- $tmp/offer.log; { sleep 2; print -r -- "$1"; sleep 2 } | PATH=$tmp/bin:$PATH \
+  script -q /dev/null zsh -fc "$defs; $post; _update-all-offer-held $tmp/held $tmp/offer.log" 2>&1 | tr -d '\r' }
+out=$(offer_post 1)
+check "unquarantine runs after the upgrade" eval '[[ $out == *"--cask zoom"*"ran: unquarantine"* ]]'
+check "spicetify is not reapplied when Spotify was not picked" eval '[[ $out != *"ran: spicetify"* ]]'
+print -l "spotify"$'\t'running$'\t'1 >| $tmp/held
+out=$(offer_post 1)
+check "spicetify is reapplied after Spotify is upgraded" eval '[[ $out == *"--cask spotify"*"ran: spicetify"* ]]'
 
 # bu: the same rules outside update-all.
 print -r -- '' >| $tmp/config.zsh

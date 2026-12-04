@@ -720,9 +720,21 @@ _update-all-offer-held() {
   done
   picks=(${(u)picks})
   (( ${#picks} )) || return 0
+  # The run's brew stage already updated Homebrew, so its auto-update is skipped. The steps that
+  # follow an upgrade in the stages (unquarantine; spicetify when Spotify was replaced) run here
+  # too, when defined, so the picked casks need no second run.
+  local defs="$(typeset -f _update-all-brew-run)" after="" fn
+  for fn in _unquarantine-notarized-casks _update-all-spicetify-reapply; do
+    (( $+functions[$fn] )) && defs+=$'\n'"$(typeset -f $fn)"
+  done
+  (( $+functions[_unquarantine-notarized-casks] )) && after+=$'\n_unquarantine-notarized-casks'
+  (( ${picks[(Ie)spotify]} && $+functions[_update-all-spicetify-reapply] && $+commands[spicetify] )) \
+    && after+=$'\nprint -P "%B==> spicetify%b"; _update-all-spicetify-reapply || rc=$?'
   # (@): inside double quotes an array is otherwise joined before (q), and the casks reach brew
   # as one name, "firefox\ mos".
-  script -q -a -F "$log" zsh -fc "$(typeset -f _update-all-brew-run); _update-all-brew-run --cask ${(j: :)${(@q)picks}}"
+  script -q -a -F "$log" zsh -fc "$defs
+HOMEBREW_NO_AUTO_UPDATE=1 _update-all-brew-run --cask ${(j: :)${(@q)picks}}; rc=\$?$after
+exit \$rc"
 }
 
 # Spotify overwrites spicetify's patch when it updates itself, and a new spicetify
