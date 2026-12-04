@@ -313,8 +313,10 @@ _pnpm-migrate-globals() {
   echo "==> pnpm: migrating global packages from ${old_root:t} to $(pnpm --version): $pkgs"
   pnpm add -g $allow_flags $pkgs || { echo "pnpm global migration failed; old root left untouched"; return 1 }
 
-  # --allow-build is one-shot; persist approvals or the next `pnpm update -g` prompts interactively
-  if (( ${#allow} )); then
+  # pnpm ≥12.22 records --allow-build in its global config.yaml. Older releases forget
+  # it, so the approvals are written beside the globals or `pnpm update -g` prompts.
+  autoload -Uz is-at-least
+  if (( ${#allow} )) && ! is-at-least 12.22.0 "$(pnpm --version)"; then
     local ws="$cur_root/pnpm-workspace.yaml"
     grep -q '^allowBuilds:' "$ws" 2>/dev/null || print "allowBuilds:" >> "$ws"
     for a in $allow; do
