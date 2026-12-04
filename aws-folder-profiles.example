@@ -1,0 +1,5 @@
+# Copy to ~/.config/aws-folder-profiles/folders and list the real folders there.
+# One folder and one AWS profile name (from ~/.aws/config) per line.
+# AWS_PROFILE is set inside each folder and its subfolders, and unset everywhere else.
+~/dev/example-client-backend   example-client
+~/dev/example-client-notes     example-client

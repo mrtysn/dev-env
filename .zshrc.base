@@ -144,6 +144,11 @@ export SAVEHIST=$HISTSIZE
 # offers to add a section for a new repo only when it is set.
 [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/atlas/atlasinclude" ]] && export ATLAS_INCLUDE="${XDG_CONFIG_HOME:-$HOME/.config}/atlas/atlasinclude"
 
+# ─── AWS profile by folder ──────────────────────────────────────────────────────
+# AWS_PROFILE is set only inside the folders listed in ~/.config/aws-folder-profiles/folders
+# (see aws-folder-profiles.example) and unset elsewhere.
+source "${${(%):-%x}:A:h}/lib/aws-folder-profile.zsh"
+
 # ─── Tool Initialization ────────────────────────────────────────────────────────
 # Powerlevel10k theme
 source /opt/homebrew/share/powerlevel10k/powerlevel10k.zsh-theme
