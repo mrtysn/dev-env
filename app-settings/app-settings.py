@@ -4,6 +4,13 @@
     app-settings.py export   copy the allowlisted settings of this machine into app-settings/
     app-settings.py import   load them into this machine, for apps that are installed
     app-settings.py check    say per app whether this machine matches the repo (exit 1 if not)
+    app-settings.py where    print where each carried setting is changed by hand, as apps.json says
+
+An entry's optional `where` maps a carried key to the place a person changes it:
+`"where": {"about": "Settings window → \"Show about info\""}`. Every label in double quotes is
+the app's own wording: each command refuses a `where` whose key the entry does not carry, that
+quotes no label, or whose quoted label is not found in the installed app's bundle (its strings
+files, nibs and executables). An app that is not installed is not checked.
 
 Both directions write only what differs, so a second run changes nothing. Import never
 writes to a running app (it would overwrite the change when it quits): it names the app to
@@ -196,6 +203,44 @@ def wrong_file(a):
     if bid and bid.lower() not in a["file"].lower():
         return f"its file is not under its bundle id {bid}: fix the path in apps.json"
     return None
+
+
+def bundle_has(app, label):
+    """Whether the app's bundle holds the label: in a strings file, a nib or an executable."""
+    forms = [label.encode(e) for e in ("utf-8", "utf-16-le", "utf-16-be")]
+    for root, _, files in os.walk(app):
+        for name in files:
+            path = os.path.join(root, name)
+            if not (name.endswith((".strings", ".nib", ".loctable")) or os.sep + "MacOS" + os.sep in path):
+                continue
+            try:
+                with open(path, "rb") as f:
+                    data = f.read()
+            except OSError:
+                continue
+            if any(form in data for form in forms):
+                return True
+    return False
+
+
+def wrong_where(a):
+    """What is wrong with the entry's `where`, one line per problem; empty when it is fine or absent."""
+    where = a.get("where")
+    if where is None:
+        return []
+    if not isinstance(where, dict):
+        return ["`where` is not an object of key: place"]
+    bad = []
+    for key, place in where.items():
+        if "keys" in a and not re.fullmatch(a["keys"], key):
+            bad.append(f"`where` names {key}, which the entry does not carry")
+        labels = re.findall(r'"([^"]+)"', place) if isinstance(place, str) else []
+        if not labels or len(place) > 200:
+            bad.append(f"`where` for {key} must quote the app's own label and stay under 200 characters")
+        elif os.path.isdir(a["app"]):
+            bad += [f'`where` for {key} quotes "{label}", which {os.path.basename(a["app"])} does not hold'
+                    for label in labels if not bundle_has(a["app"], label)]
+    return bad
 
 
 def read_plist(path):
@@ -473,7 +518,7 @@ def check(apps, home):
 
 
 def main(argv):
-    if not argv or argv[0] not in ("export", "import", "check"):
+    if not argv or argv[0] not in ("export", "import", "check", "where"):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     global REPO, APPS, LABEL
@@ -495,6 +540,14 @@ def main(argv):
             refused = 1
         else:
             apps.append(a)
+        for why in wrong_where(a):
+            say(RED, f"✗ {a['name']}: {why}")
+            refused = 1
+    if argv[0] == "where":
+        for a in apps:
+            for key, place in (a.get("where") or {}).items():
+                print(f"{a['name']} {key}: {place}")
+        return refused
     if argv[0] == "export":
         return export(apps, home) or refused
     if argv[0] == "import":

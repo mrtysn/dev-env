@@ -73,6 +73,21 @@ if [[ -f $here/mos.plist && -d /Applications/Mos.app ]]; then
     [[ $out == *"mos: loaded 1 settings"* ]] && ok || bad "a changed key was not the only one loaded: $out"
 fi
 
+# `where`: a place is accepted only for a carried key, with a quoted label the app's bundle holds.
+wd=$home/where
+mkdir -p $wd/Labelled.app/Contents/Resources/en.lproj $wd/record
+print -r -- '"size.title" = "Icon size";' > $wd/Labelled.app/Contents/Resources/en.lproj/Localizable.strings
+where_case() {  # $1 what, $2 the `where` object, $3 the text expected, $4 exit status expected
+    local out code
+    print -r -- '{"apps": [{"name": "labelled", "app": "'$wd/Labelled.app'", "file": "Library/Preferences/test.labelled.plist", "keys": "size|theme", "where": '$2'}]}' > $wd/apps.json
+    out=$($tool where --repo $wd/record --apps $wd/apps.json | plain); code=$?
+    [[ $code == $4 && $out == *$3* ]] && ok || bad "where, $1: exit $code, $out"
+}
+where_case "a label the app holds"  '{"size": "Settings → \"Icon size\""}'   'labelled size: Settings'      0
+where_case "a label it does not"    '{"size": "Settings → \"Icon width\""}'  'quotes "Icon width"'          1
+where_case "a key not carried"      '{"colour": "Settings → \"Icon size\""}' 'which the entry does not carry' 1
+where_case "no quoted label"        '{"size": "somewhere in Settings"}'       "must quote the app's own label" 1
+
 out=$($tool check --home $home)
 [[ $? == 0 ]] && ok || bad "final check differs: $out"
 

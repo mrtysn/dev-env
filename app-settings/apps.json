@@ -53,7 +53,8 @@
       "name": "qlmarkdown",
       "app": "/Applications/QLMarkdown.app",
       "file": "Library/Group Containers/group.org.sbarex.qlmarkdown/Library/Preferences/group.org.sbarex.qlmarkdown.plist",
-      "keys": "about|appearance|renderAsCode|[a-z]\\w*Extension|[a-z]\\w*Option"
+      "keys": "about|appearance|renderAsCode|[a-z]\\w*Extension|[a-z]\\w*Option",
+      "where": {"about": "QLMarkdown's settings window → \"Show about info\""}
     },
     {
       "name": "sublime-text",
