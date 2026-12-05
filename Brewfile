@@ -88,6 +88,7 @@ cask "kekaexternalhelper"       # helper app for Keka
 cask "foxitreader"              # PDF reader
 brew "poppler"                  # PDF command-line tools (pdftotext, pdfimages, pdftoppm)
 cask "syntax-highlight"         # Quick Look for source files
+cask "qlmarkdown"               # Quick Look for Markdown files
 cask "iina"                     # media player
 cask "vlc"                      # media player
 cask "kap"                      # screen recorder; 3.6.0's helpers are Intel-only, so it fails with error -86 without Rosetta (macOS 27 removes it)
