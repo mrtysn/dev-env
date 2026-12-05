@@ -50,6 +50,12 @@
       "keys": "hotkey\\w*|quickCaptureMode|quickCaptureOpenEditor|openEditorAfterSelection|closeEditorAfterCopy|historySize|historyUnlimited"
     },
     {
+      "name": "qlmarkdown",
+      "app": "/Applications/QLMarkdown.app",
+      "file": "Library/Group Containers/group.org.sbarex.qlmarkdown/Library/Preferences/group.org.sbarex.qlmarkdown.plist",
+      "keys": "about|appearance|renderAsCode|[a-z]\\w*Extension|[a-z]\\w*Option"
+    },
+    {
       "name": "sublime-text",
       "app": "/Applications/Sublime Text.app",
       "dir": "Library/Application Support/Sublime Text/Packages/User",

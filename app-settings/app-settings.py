@@ -186,13 +186,14 @@ def write_shared(path, data, what):
 def wrong_file(a):
     """Why a plist app's `file` is not the one the installed app reads, or None. An app reads the
     preferences named after its bundle id (a sandboxed one inside its container), so a file whose
-    path lacks that id is written for nothing: the app keeps its defaults and nothing says so."""
+    path lacks that id is written for nothing: the app keeps its defaults and nothing says so.
+    Case is ignored: an app group's folder can spell the id in lower case (QLMarkdown's does)."""
     info = os.path.join(a["app"], "Contents", "Info.plist")
     if "file" not in a or not os.path.exists(info):
         return None
     with open(info, "rb") as f:
         bid = plistlib.load(f).get("CFBundleIdentifier", "")
-    if bid and bid not in a["file"]:
+    if bid and bid.lower() not in a["file"].lower():
         return f"its file is not under its bundle id {bid}: fix the path in apps.json"
     return None
 
