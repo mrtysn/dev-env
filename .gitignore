@@ -30,3 +30,6 @@ __pycache__/
 
 # Generated output for the user to look at (comparisons, renders); kept out of git
 staging/
+
+# Where this machine keeps the fix notes that cannot be public
+fixes/private-home.local

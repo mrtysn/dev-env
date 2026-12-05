@@ -1,0 +1,3 @@
+# The folder that takes fix notes which cannot be public: a device, a sign-in, a server,
+# another person, an open diagnosis, or an entry check-fixes.py refused. One line, a path.
+~/path/to/a/private/repo/fixes

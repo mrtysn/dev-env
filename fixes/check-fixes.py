@@ -22,6 +22,11 @@ email address, a link, a path under /Users or /home, the login name, this Mac's 
 its ssh host aliases (read when this runs), and every name on the push denylist. Each refusal
 is printed as `file:line: reason`, and the exit status is 1. The refused entry goes to the
 private notes instead; the wording is not adjusted until this passes.
+
+    check-fixes.py --private-home    print the private notes folder of this machine
+
+That folder is the one line of fixes/private-home.local, which git ignores (the committed
+shape is fixes/private-home.local.example). With no such file the option exits 1 and says so.
 """
 import getpass
 import os
@@ -148,9 +153,26 @@ def check(path, names):
     return bad
 
 
+def private_home():
+    """The private notes folder named in fixes/private-home.local, or None."""
+    try:
+        with open(os.path.join(HERE, "private-home.local")) as f:
+            lines = [l.strip() for l in f if l.strip() and not l.startswith("#")]
+    except OSError:
+        return None
+    return os.path.expanduser(lines[0]) if lines else None
+
+
 def main(argv):
     if argv and argv[0] in ("-h", "--help"):
         print(__doc__)
+        return 0
+    if argv and argv[0] == "--private-home":
+        home = private_home()
+        if not home:
+            print("no private notes folder: copy fixes/private-home.local.example to fixes/private-home.local and fill it in", file=sys.stderr)
+            return 1
+        print(home)
         return 0
     files = argv or sorted(os.path.join(HERE, f) for f in os.listdir(HERE) if f.endswith(".md"))
     names = PATTERNS + [(f"this Mac's name or login ({len(n)} characters)", word(n)) for n in sorted(machine_names())] + denylist()
@@ -158,7 +180,8 @@ def main(argv):
     for line in bad:
         print(line)
     if bad:
-        print(f"{len(bad)} refused: move each refused entry to the private notes, as it is", file=sys.stderr)
+        where = private_home() or "the private notes (fixes/private-home.local names the folder; it is missing here)"
+        print(f"{len(bad)} refused: move each refused entry, as it is, to {where}", file=sys.stderr)
     return 1 if bad else 0
 
 
