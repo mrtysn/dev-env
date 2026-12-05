@@ -457,11 +457,24 @@ if not settings:
     print("  No settings found in the export, nothing to apply")
     sys.exit(0)
 
+checking = len(sys.argv) > 2 and sys.argv[2] == "--check"
+
+
+def live_plist():
+    """The domain as the preferences daemon holds it: current while iTerm2 runs, when the file lags."""
+    import subprocess
+    out = subprocess.run(["defaults", "export", "com.googlecode.iterm2", "-"], capture_output=True)
+    return plistlib.loads(out.stdout) if out.returncode == 0 and out.stdout else None
+
+
 # Merge, don't replace: keys absent from the export (profiles, machine-local state)
-# must survive untouched.
+# must survive untouched. A check reads the live values, so it holds with iTerm2 running;
+# applying still reads and writes the file, with iTerm2 quit.
 try:
-    with open(plist_path, "rb") as f:
-        plist = plistlib.load(f)
+    plist = live_plist() if checking else None
+    if plist is None:
+        with open(plist_path, "rb") as f:
+            plist = plistlib.load(f)
 except FileNotFoundError:
     plist = {}
 except Exception as e:
@@ -469,7 +482,7 @@ except Exception as e:
     sys.exit(1)
 
 changed = [k for k, v in settings.items() if plist.get(k) != v]
-if len(sys.argv) > 2 and sys.argv[2] == "--check":
+if checking:
     print(f"  {len(changed)} of {len(settings)} settings differ")
     # The other direction: a setting changed by hand in iTerm and never exported. export.sh keeps
     # every top-level key its denylist and secrets gate let through, so such a key is one it would
@@ -731,8 +744,6 @@ if $CHECK; then
         iterm_note=""
         if [ ! -f "$ITERM_SETTINGS" ]; then
             iterm_note="iterm-settings.json not found"
-        elif ps -Ao comm= | grep -qE '(^|/)iTerm2$'; then
-            iterm_note="app-level settings not compared while iTerm2 is running"
         elif ! out="$(DEV_ENV_DIR="$SCRIPT_DIR" iterm_settings_py "$ITERM_SETTINGS" --check 2>&1)"; then
             if [[ "$out" == *unexported* || "$out" == *differ* ]]; then
                 # "N of M settings differ" is always printed; a count above 0 is the change.
