@@ -19,7 +19,7 @@
 	<key>KeyboardBrightness</key>
 	<integer>1</integer>
 	<key>ScreenMirroring</key>
-	<integer>18</integer>
+	<integer>2</integer>
 	<key>Sound</key>
 	<integer>18</integer>
 	<key>StageManager</key>
@@ -28,8 +28,6 @@
 	<integer>8</integer>
 	<key>WiFi</key>
 	<integer>8</integer>
-	<key>_machine</key>
-	<string>c02</string>
 	<key>_macos</key>
 	<string>15</string>
 </dict>

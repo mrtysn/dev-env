@@ -19,7 +19,7 @@
 	<key>NSStatusItem Visible NowPlaying</key>
 	<true/>
 	<key>NSStatusItem Visible ScreenMirroring</key>
-	<true/>
+	<false/>
 	<key>NSStatusItem Visible Shortcuts</key>
 	<true/>
 	<key>NSStatusItem Visible Sound</key>
@@ -28,8 +28,6 @@
 	<false/>
 	<key>NSStatusItem Visible WiFi</key>
 	<false/>
-	<key>_machine</key>
-	<string>c02</string>
 	<key>_macos</key>
 	<string>15</string>
 </dict>
