@@ -481,7 +481,20 @@ except Exception as e:
     print(f"  Could not read existing plist: {e}", file=sys.stderr)
     sys.exit(1)
 
-changed = [k for k, v in settings.items() if plist.get(k) != v]
+def same(a, b):
+    """Equal, or both JSON text that parses to the same value: iTerm2 writes the keys of such a
+    value (Workgroups) in a different order on each save."""
+    if a == b:
+        return True
+    if isinstance(a, bytes) and isinstance(b, bytes):
+        try:
+            return json.loads(a) == json.loads(b)
+        except ValueError:
+            return False
+    return False
+
+
+changed = [k for k, v in settings.items() if not same(plist.get(k), v)]
 if checking:
     print(f"  {len(changed)} of {len(settings)} settings differ")
     # The other direction: a setting changed by hand in iTerm and never exported. export.sh keeps
