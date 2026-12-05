@@ -587,6 +587,9 @@ SETTINGS_TOOL="$SCRIPT_DIR/agents/claude/settings-profile.sh"
 LAZYGIT_DIR="$HOME/Library/Application Support/lazygit"
 APP_SETTINGS="$SCRIPT_DIR/app-settings/app-settings.py"
 HOTKEYS="$SCRIPT_DIR/macos/symbolic-hotkeys.py"
+# Step 15: the fix-note check (fixes/pre-push) and where this clone's own hooks live.
+FIXES_HOOK="$SCRIPT_DIR/fixes/pre-push"
+FIXES_HOOK_LINK="$(git -C "$SCRIPT_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || print -r -- "$SCRIPT_DIR/.git")/hooks/pre-push"
 
 CHECK_CHANGES=()
 
@@ -838,6 +841,7 @@ if $CHECK; then
     else
         [[ "$(git -C "$SCRIPT_DIR" config --get core.hooksPath || true)" == "$GUARD_HOOKS" ]] \
             || CHECK_CHANGES+=("core.hooksPath of this clone")
+        [[ "$FIXES_HOOK_LINK" -ef "$FIXES_HOOK" ]] || CHECK_CHANGES+=("this clone's fix-note pre-push hook")
         check_report 15
     fi
 
@@ -1647,6 +1651,18 @@ else
     else
         print "${YELLOW}! Skipped the name guard${NC}"
     fi
+fi
+# The fix notes in fixes/ are public too: fixes/pre-push refuses a push while one of them fails
+# fixes/check-fixes.py. The name guard runs a clone's own .git/hooks/pre-push after its scan, so
+# the check is linked there. A hook already in that place is left alone and reported.
+if [[ "$FIXES_HOOK_LINK" -ef "$FIXES_HOOK" ]]; then
+    print "${GREEN}✓ Pushes from this clone check the fix notes (fixes/pre-push)${NC}"
+elif [[ -e "$FIXES_HOOK_LINK" || -L "$FIXES_HOOK_LINK" ]]; then
+    print "${RED}✗ $FIXES_HOOK_LINK exists and is not fixes/pre-push — the fix notes are not checked on push; make that hook run $FIXES_HOOK${NC}"
+elif [[ -x "$FIXES_HOOK" ]]; then
+    mkdir -p "${FIXES_HOOK_LINK:h}"
+    ln -s "$FIXES_HOOK" "$FIXES_HOOK_LINK"
+    print "${GREEN}✓ $FIXES_HOOK_LINK → fixes/pre-push${NC}"
 fi
 if [[ "$(git -C "$SCRIPT_DIR" config --get core.hooksPath || true)" == "${GUARD_HOOKS:-none}" ]]; then
     if [[ ! -r "$GUARD_LIST" ]]; then

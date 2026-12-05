@@ -1,0 +1,11 @@
+#!/bin/zsh
+# This clone's own pre-push hook: refuse a push while a fix note in fixes/ breaks check-fixes.py.
+# import.sh step 15 links it into .git/hooks/, where agents-shared's pre-push runs it after its
+# own name scan. It checks the notes in the working tree, which is what a session just wrote.
+set -u
+top=$(git rev-parse --show-toplevel) || exit 0
+[[ -x $top/fixes/check-fixes.py ]] || exit 0
+$top/fixes/check-fixes.py >&2 || {
+    print -u2 -r -- "pre-push: a fix note in fixes/ is refused (lines above). Move the entry to the private notes, then push."
+    exit 1
+}
