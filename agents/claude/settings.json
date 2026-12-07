@@ -77,6 +77,15 @@
             "type": "command"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.config/cc-status-auth/cookie.env\"; s=\"$HOME/.config/iterm2/cc-status\"; [ -r \"$f\" ] && [ -x \"$s\" ] || exit 0; set -a; . \"$f\"; set +a; exec \"$s\"",
+            "timeout": 3
+          }
+        ]
       }
     ],
     "PermissionRequest": [
@@ -87,6 +96,15 @@
             "command": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/cc-statusline-event.zsh",
             "timeout": 5,
             "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.config/cc-status-auth/cookie.env\"; s=\"$HOME/.config/iterm2/cc-status\"; [ -r \"$f\" ] && [ -x \"$s\" ] || exit 0; set -a; . \"$f\"; set +a; exec \"$s\"",
+            "timeout": 3
           }
         ]
       }
@@ -126,6 +144,15 @@
             "command": "f=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\"; [ -r \"$f\" ] && . \"$f\"; [ -n \"${AGENTS_SHARED_DIR:-}\" ] && [ -x \"$AGENTS_SHARED_DIR/hooks/end-turn-for-queued-slash-command.py\" ] && exec \"$AGENTS_SHARED_DIR/hooks/end-turn-for-queued-slash-command.py\"; exit 0",
             "timeout": 5,
             "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.config/cc-status-auth/cookie.env\"; s=\"$HOME/.config/iterm2/cc-status\"; [ -r \"$f\" ] && [ -x \"$s\" ] || exit 0; set -a; . \"$f\"; set +a; exec \"$s\"",
+            "timeout": 3
           }
         ]
       }
@@ -331,6 +358,15 @@
           }
         ],
         "matcher": "AskUserQuestion|Skill"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.config/cc-status-auth/cookie.env\"; s=\"$HOME/.config/iterm2/cc-status\"; [ -r \"$f\" ] && [ -x \"$s\" ] || exit 0; set -a; . \"$f\"; set +a; exec \"$s\"",
+            "timeout": 3
+          }
+        ]
       }
     ],
     "SessionEnd": [
@@ -350,6 +386,15 @@
             "command": "f=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\"; [ -r \"$f\" ] && . \"$f\"; [ -n \"${AGENTS_SHARED_DIR:-}\" ] && [ -x \"$AGENTS_SHARED_DIR/hooks/record-clo-session.zsh\" ] && exec \"$AGENTS_SHARED_DIR/hooks/record-clo-session.zsh\"; exit 0",
             "timeout": 5,
             "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.config/cc-status-auth/cookie.env\"; s=\"$HOME/.config/iterm2/cc-status\"; [ -r \"$f\" ] && [ -x \"$s\" ] || exit 0; set -a; . \"$f\"; set +a; exec \"$s\"",
+            "timeout": 3
           }
         ]
       }
@@ -381,6 +426,15 @@
             "command": "f=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\"; [ -r \"$f\" ] && . \"$f\"; [ -n \"${AGENTS_SHARED_DIR:-}\" ] && [ -x \"$AGENTS_SHARED_DIR/hooks/record-clo-session.zsh\" ] && exec \"$AGENTS_SHARED_DIR/hooks/record-clo-session.zsh\"; exit 0",
             "timeout": 5,
             "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.config/cc-status-auth/cookie.env\"; s=\"$HOME/.config/iterm2/cc-status\"; [ -r \"$f\" ] && [ -x \"$s\" ] || exit 0; set -a; . \"$f\"; set +a; exec \"$s\"",
+            "timeout": 3
           }
         ]
       }
@@ -449,6 +503,15 @@
             "type": "command"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.config/cc-status-auth/cookie.env\"; s=\"$HOME/.config/iterm2/cc-status\"; [ -r \"$f\" ] && [ -x \"$s\" ] || exit 0; set -a; . \"$f\"; set +a; exec \"$s\"",
+            "timeout": 3
+          }
+        ]
       }
     ],
     "StopFailure": [
@@ -461,6 +524,15 @@
             "type": "command"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.config/cc-status-auth/cookie.env\"; s=\"$HOME/.config/iterm2/cc-status\"; [ -r \"$f\" ] && [ -x \"$s\" ] || exit 0; set -a; . \"$f\"; set +a; exec \"$s\"",
+            "timeout": 3
+          }
+        ]
       }
     ],
     "SubagentStop": [
@@ -470,6 +542,15 @@
             "command": "f=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\"; [ -r \"$f\" ] && . \"$f\"; [ -n \"${AGENTS_SHARED_DIR:-}\" ] && [ -x \"$AGENTS_SHARED_DIR/hooks/refuse-subagent-handback-with-running-commands.py\" ] && exec \"$AGENTS_SHARED_DIR/hooks/refuse-subagent-handback-with-running-commands.py\"; exit 0",
             "timeout": 10,
             "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.config/cc-status-auth/cookie.env\"; s=\"$HOME/.config/iterm2/cc-status\"; [ -r \"$f\" ] && [ -x \"$s\" ] || exit 0; set -a; . \"$f\"; set +a; exec \"$s\"",
+            "timeout": 3
           }
         ]
       }
@@ -500,6 +581,15 @@
             "command": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/cc-statusline-event.zsh",
             "timeout": 5,
             "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.config/cc-status-auth/cookie.env\"; s=\"$HOME/.config/iterm2/cc-status\"; [ -r \"$f\" ] && [ -x \"$s\" ] || exit 0; set -a; . \"$f\"; set +a; exec \"$s\"",
+            "timeout": 3
           }
         ]
       }
