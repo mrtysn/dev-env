@@ -426,6 +426,10 @@ Where Volta owns node and pnpm (`VOLTA_FEATURE_PNPM`, c03), its pnpm shim refuse
 the pnpm stage is skipped and the volta stage moves Volta's default node and pnpm to the newest release
 on their major, under the same never-down rule (`test-update-all-volta.zsh`).
 
+Shell history: the limit is set high enough that zsh keeps everything. `update-all` reports under
+"Shell history is large" when the file reaches 20 MB (`UPDATE_ALL_HISTORY_MAX_MB`) or 80% of the limit;
+trimming is by hand (`test-update-all-history.zsh`).
+
 Running apps: `update-all` (and `bu`) never quits or replaces an app that is running. Right before
 each cask it reads the apps that cask installs (its `app` artifacts, or for a pkg cask such as
 Tailscale, Okta Verify or Zoom the apps its installer receipts list) and holds the cask back when

@@ -128,8 +128,9 @@ else
   export EDITOR='nano'
 fi
 
-# history size fix
-export HISTSIZE=99999
+# History is kept: the limit is far above real use, so zsh does not discard old entries.
+# update-all reports when the file grows large (_update-all-report-history).
+export HISTSIZE=10000000
 export SAVEHIST=$HISTSIZE
 
 # ─── agents-shared ──────────────────────────────────────────────────────────────
@@ -1217,6 +1218,18 @@ _update-all-report-asdf-pins() {
 # under `script` so brew keeps its prompt and colors while the output is logged to
 # ~/Library/Logs/update-all/<timestamp>/ (last 10 runs kept). Ends with per-stage
 # status, every error line, and read-only reports on drift no stage fixes.
+# Says when the history file is large enough to trim by hand, or is nearing the limit past which
+# zsh discards old entries. Prints nothing otherwise.
+_update-all-report-history() {
+  local file=${HISTFILE:-$HOME/.zsh_history}
+  [[ -r $file ]] || return 0
+  local max_mb=${UPDATE_ALL_HISTORY_MAX_MB:-20} limit=${SAVEHIST:-0}
+  local -i bytes=$(wc -c < "$file") lines=$(wc -l < "$file")
+  if (( bytes >= max_mb * 1048576 || (limit > 0 && lines >= limit * 8 / 10) )); then
+    print -r -- "$file: $lines lines, $(( bytes / 1048576 )) MB (limit $limit entries); trim it by hand if wanted"
+  fi
+}
+
 update-all() {
   emulate -L zsh
   setopt no_monitor 2>/dev/null   # no job notices for the background lookups
@@ -1335,6 +1348,7 @@ update-all() {
     "asdf pins behind their line"
     "Unneeded brew formulae"
     "Pending macOS updates"
+    "Shell history is large"
   )
   local -a bodies=(
     "$(_update-all-report-manual-updates "$run_dir/brew.log")"
@@ -1343,6 +1357,7 @@ update-all() {
     "$(<"$run_dir/report-asdf.txt")"
     "$(brew autoremove -n 2>/dev/null | grep -v '^==>')"
     "$(<"$run_dir/report-softwareupdate.txt")"
+    "$(_update-all-report-history)"
   )
   local i shown=0
   for i in {1..${#titles}}; do
