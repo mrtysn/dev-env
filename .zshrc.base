@@ -146,9 +146,9 @@ export SAVEHIST=$HISTSIZE
 [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/atlas/atlasinclude" ]] && export ATLAS_INCLUDE="${XDG_CONFIG_HOME:-$HOME/.config}/atlas/atlasinclude"
 
 # ─── AWS profile by folder ──────────────────────────────────────────────────────
-# AWS_PROFILE is set only inside the folders listed in ~/.config/aws-folder-profiles/folders
-# (see aws-folder-profiles.example) and unset elsewhere.
-source "${${(%):-%x}:A:h}/lib/aws-folder-profile.zsh"
+# AWS_PROFILE is set only inside the folders listed in this map (see aws-folder-profiles.example)
+# and unset elsewhere; aws_folder_profile_apply below does it, run from the Hooks section.
+: ${AWS_FOLDER_PROFILES_FILE:=${XDG_CONFIG_HOME:-$HOME/.config}/aws-folder-profiles/folders}
 
 # ─── Tool Initialization ────────────────────────────────────────────────────────
 # Powerlevel10k theme
@@ -1415,6 +1415,43 @@ bu() {
   return $rc
 }
 
+# Set AWS_PROFILE only inside the folders that use it (test-aws-folder-profile.zsh).
+# Each line of $AWS_FOLDER_PROFILES_FILE is a folder and an AWS profile name, `#` starts a comment:
+#     ~/dev/some-client-repo  some-client
+# Inside a listed folder (or below it) AWS_PROFILE is that profile; outside every listed
+# folder it is unset again, so the aws CLI and SDKs find no credentials there (keep no
+# [default] profile in ~/.aws). A longer matching folder wins over a shorter one. An
+# AWS_PROFILE you exported yourself is left alone.
+# The map is local to this machine, never committed: folder names can name clients.
+aws_folder_profile_apply() {
+  local here=${PWD:A} best_dir= best_profile= dir profile line
+  if [[ -r $AWS_FOLDER_PROFILES_FILE ]]; then
+    while IFS= read -r line || [[ -n $line ]]; do
+      line=${line%%\#*}
+      local -a parts=(${=line})
+      (( ${#parts} == 2 )) || continue
+      dir=${~parts[1]}
+      dir=${dir:A}
+      profile=${parts[2]}
+      if [[ $here == $dir || $here == $dir/* ]] && (( ${#dir} > ${#best_dir} )); then
+        best_dir=$dir best_profile=$profile
+      fi
+    done < $AWS_FOLDER_PROFILES_FILE
+  fi
+
+  if [[ -n $best_profile ]]; then
+    # Respect a profile the user exported by hand.
+    if [[ -z ${AWS_PROFILE:-} || $AWS_PROFILE == ${_AWS_FOLDER_PROFILE_SET:-} ]]; then
+      export AWS_PROFILE=$best_profile
+      _AWS_FOLDER_PROFILE_SET=$best_profile
+    fi
+  elif [[ -n ${_AWS_FOLDER_PROFILE_SET:-} ]]; then
+    [[ ${AWS_PROFILE:-} == $_AWS_FOLDER_PROFILE_SET ]] && unset AWS_PROFILE
+    unset _AWS_FOLDER_PROFILE_SET
+  fi
+  return 0
+}
+
 # ─── Aliases: Git ───────────────────────────────────────────────────────────────
 # fancy git log
 alias gitlog="git log --graph --format=format:'%C(bold blue)%h%C(reset) - %C(bold green)(%ar)%C(reset) %C(white)%an%C(reset)%C(bold yellow)%d%C(reset) %C(dim white)- %s%C(reset)' --all"
@@ -1474,3 +1511,5 @@ function iterm_tab_color_reset() {
 # ─── Hooks ──────────────────────────────────────────────────────────────────────
 autoload -Uz add-zsh-hook
 add-zsh-hook preexec notify_on_password_prompt
+add-zsh-hook chpwd aws_folder_profile_apply
+aws_folder_profile_apply

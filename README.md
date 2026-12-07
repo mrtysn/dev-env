@@ -314,6 +314,13 @@ Generic setup that works for any developer. Includes:
 - Development paths (pnpm, Go, .NET, Perl, GNU coreutils)
 - Generic aliases (gitlog, python3, brew update)
 - Password prompt notifications
+- AWS profile by folder: `AWS_PROFILE` is set inside the folders listed in
+  `~/.config/aws-folder-profiles/folders` and unset everywhere else (`aws-folder-profiles.example`,
+  `test-aws-folder-profile.zsh`)
+
+Shell startup must not depend on this repo: the zshrc files are installed as plain copies, so a
+`source` built from the file's own location (`%x`, `$0`) points into `~`. Code dev-env owns goes in
+`.zshrc.base` itself; `test-zshrc-source-paths.zsh` refuses the other shape.
 
 **Do not modify this file** - it's managed by the repo and updated via export/import.
 
@@ -862,6 +869,7 @@ Referenced by the environment but excluded from this (public) repo — set up ma
 - `~/.gitconfig` — the git identity, one for every repo (add an `includeIf "gitdir:<folder>/"` section there to give a folder its own)
 - `~/.ssh/config` — ssh hosts (security material)
 - `~/.config/repo-tabs/repos.txt` — same reason; seeds itself via `repo-tabs focus`
+- `~/.config/aws-folder-profiles/folders` — the folder-to-AWS-profile map; folder names can name clients (start from `aws-folder-profiles.example`)
 - Claude hooks (`~/.claude*/hooks/`) — referenced by synced settings.json; pending content review
 - Each Claude config folder's `paths.local.sh` — its profile and checkout paths
 - `agents/claude/overlays/*.local.json` — gitignored; the work overlay names the employer
