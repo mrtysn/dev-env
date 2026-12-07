@@ -913,6 +913,17 @@ _update-all-local-builds() {
   (( $+commands[own-apps] )) || { echo "Error: own-apps not found in ~/bin; run tools/install.sh in your tools repo"; return 1; }
   local rows
   rows=$(own-apps) || { echo "Error: own-apps failed; see above"; return 1; }
+  # Apps build their shared Swift packages from the project-lifecycle checkout it records. An app pulled
+  # past that checkout calls code the checkout does not have yet and fails to compile, so it is pulled first.
+  local shared_file="${XDG_CONFIG_HOME:-$HOME/.config}/project-lifecycle/checkout" shared=""
+  [[ -f $shared_file ]] && shared=$(<"$shared_file")
+  if [[ -n $shared && -e $shared/.git ]]; then
+    if [[ -n "$(git -C "$shared" status --porcelain)" ]]; then
+      echo "Action needed: project-lifecycle ($shared) has uncommitted changes; not pulled, so apps may build against old shared code"
+    elif ! git -C "$shared" pull --ff-only -q; then
+      echo "Action needed: project-lifecycle ($shared) cannot fast-forward to origin; apps may build against old shared code"
+    fi
+  fi
   local stamps="${XDG_STATE_HOME:-$HOME/.local/state}/tools/app-builds"
   mkdir -p "$stamps" || return 1
   local -A state    # git root -> ok | skipped
