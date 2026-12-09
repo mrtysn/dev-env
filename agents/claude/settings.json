@@ -53,6 +53,7 @@
     "interface-tools@skills-dir": false,
     "interface@skills-dir": false,
     "motion@skills-dir": false,
+    "ponytail@skills-dir": false,
     "react@skills-dir": false,
     "swift-lsp@claude-plugins-official": true,
     "threejs@skills-dir": false,
