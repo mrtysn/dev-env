@@ -19,8 +19,10 @@ fi
 # ─── Oh My Zsh Configuration ────────────────────────────────────────────────────
 export ZSH="$HOME/.oh-my-zsh"
 
-# https://stackoverflow.com/questions/62931101/i-have-multiple-files-of-zcompdump-why-do-i-have-multiple-files-of-these
-export ZSH_COMPDUMP="$ZSH/cache/.zcompdump-$HOST"
+# One completion dump per plugin set, not per hostname ($HOST changes with the network, which
+# left a stale dump per name). OMZ deletes the dump whenever the fpath recorded in it differs, so
+# Claude Code's 3-plugin shell gets its own file instead of evicting the full tab's on every start.
+export ZSH_COMPDUMP="$ZSH/cache/.zcompdump${CLAUDECODE:+-claude}"
 
 # Case-sensitive completion must be off. _ and - will be interchangeable.
 HYPHEN_INSENSITIVE="true"
@@ -112,6 +114,13 @@ if command -v asdf >/dev/null 2>&1; then
 fi
 
 # ─── Source Oh My Zsh ───────────────────────────────────────────────────────────
+# A nested shell (tmux, `zsh`, Claude Code's snapshot) inherits FPATH, exported by
+# `brew shellenv`, with the parent's OMZ directories already in it; OMZ prepends them again,
+# the fpath line it records in the dump no longer matches, and it rebuilds the dump (~300 ms)
+# and evicts the tab's. Strip OMZ's own entries so every shell records the same fpath.
+typeset -U fpath FPATH
+fpath=(${fpath:#$ZSH/*})
+
 # compinit is inside this script
 source "$ZSH/oh-my-zsh.sh"
 
