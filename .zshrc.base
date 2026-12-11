@@ -811,10 +811,20 @@ _update-all-mas-upgrade() {
   return $rc
 }
 
+# brew update fails on a one-off API download error (formulae.brew.sh) and would skip every upgrade; retry once.
+_update-all-brew-update() {
+  brew update && return 0
+  local rc=$?
+  (( rc == 130 )) && return $rc
+  echo "brew update failed (exit $rc); retrying once in 10 s"
+  sleep 10
+  brew update
+}
+
 _update-all-stage() {
   cd "$HOME" || return 1
   case "$1" in
-    brew) brew update && _update-all-brew-upgrade && _update-all-upgrade-manual-update-casks && _unquarantine-notarized-casks ;;
+    brew) _update-all-brew-update && _update-all-brew-upgrade && _update-all-upgrade-manual-update-casks && _unquarantine-notarized-casks ;;
     pnpm)
       if _update-all-pnpm-is-volta; then
         echo "pnpm is Volta's shim, which refuses global commands; the volta stage updates node and pnpm"
@@ -1263,7 +1273,7 @@ update-all() {
   # every stage dying with 127. Every required name must be defined before any stage starts;
   # the optional ones come from the omz autoupdate plugin, whose absence skips omz-plugins.
   local -a stage_fns=(
-    _mas-signed-in _update-all-mas-upgrade _update-all-stage _update-all-brew-upgrade
+    _mas-signed-in _update-all-mas-upgrade _update-all-stage _update-all-brew-update _update-all-brew-upgrade
     _update-all-brew-run _update-all-brew-same-version-casks
     _update-all-cask-mode _update-all-cask-app-paths _update-all-running-apps
     _update-all-record-outdated-since _update-all-upgrade-casks
@@ -1409,7 +1419,7 @@ bu() {
   _update-all-load-config
   tmp=$(mktemp -d) || return 1
   UPDATE_ALL_HELD_FILE=$tmp/held-casks.tsv
-  brew update && _update-all-brew-upgrade || rc=$?
+  _update-all-brew-update && _update-all-brew-upgrade || rc=$?
   (( rc == 130 )) || _update-all-offer-held "$UPDATE_ALL_HELD_FILE" "$tmp/brew.log"
   command rm -rf -- "$tmp"
   return $rc

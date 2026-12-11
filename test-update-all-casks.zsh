@@ -20,7 +20,7 @@ check() {  # check <label> <condition...>
 
 fns=(_update-all-load-config _update-all-cask-mode _update-all-cask-app-paths _update-all-running-apps
   _update-all-record-outdated-since _update-all-cask-outdated-days _update-all-upgrade-casks
-  _update-all-brew-upgrade _update-all-brew-run _update-all-brew-same-version-casks
+  _update-all-brew-update _update-all-brew-upgrade _update-all-brew-run _update-all-brew-same-version-casks
   _update-all-notify-waiting _update-all-offer-held bu)
 for fn in $fns; do
   body=$(sed -n "/^$fn() {\$/,/^}\$/p" "$base")
