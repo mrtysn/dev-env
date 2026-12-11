@@ -421,7 +421,7 @@ _happy-daemon-refresh() {
 # keeps the flag and stays blocked.
 _unquarantine-notarized-casks() {
   local app
-  for app in /Applications/*.app(N/) "$HOME"/Applications/*.app(N/); do
+  for app in /Applications/*.app(N/) /Applications/personal/*.app(N/) "$HOME"/Applications/*.app(N/); do
     xattr -p com.apple.quarantine "$app" 2>/dev/null | grep -q 'Homebrew' || continue
     spctl -a -t exec -vv "$app" 2>&1 | grep -q '^source=Notarized Developer ID' || continue
     xattr -dr com.apple.quarantine "$app" && echo "unquarantined ${app:t}"
