@@ -821,6 +821,20 @@ _update-all-brew-update() {
   brew update
 }
 
+# Filters the summary's error lines: "<app> is still running the old build (pid N, M): ..." is kept only
+# while one of those pids still runs, because an app that relaunched itself after its install is current.
+_update-all-drop-restarted() {
+  local line pid alive
+  while IFS= read -r line; do
+    if [[ $line =~ 'is still running the old build \(pid ([0-9, ]+)\)' ]]; then
+      alive=0
+      for pid in ${(s:, :)match[1]}; do kill -0 $pid 2>/dev/null && alive=1; done
+      (( alive )) || continue
+    fi
+    print -r -- "$line"
+  done
+}
+
 _update-all-stage() {
   cd "$HOME" || return 1
   case "$1" in
@@ -937,11 +951,11 @@ _update-all-local-builds() {
   local stamps="${XDG_STATE_HOME:-$HOME/.local/state}/tools/app-builds"
   mkdir -p "$stamps" || return 1
   local -A state    # git root -> ok | skipped
-  local name repo profile dir root cmd installed rc=0 branch trunk cur old stamp
+  local name repo profile dir root cmd installed inputs rc=0 branch trunk cur old stamp app rev
   local -a roots=(${(u)${(f)"$(print -r -- "$rows" | cut -f5)"}:#-}) unfetched
   (( ${#roots} )) && unfetched=(${(f)"$(print -rN -- $roots \
     | xargs -0 -n 1 -P 8 sh -c 'git -C "$1" fetch -q 2>/dev/null || printf "%s\n" "$1"' sh)"})
-  while IFS=$'\t' read -r name repo profile dir root cmd installed; do
+  while IFS=$'\t' read -r name repo profile dir root cmd installed inputs; do
     if [[ $root == - ]]; then
       echo "$name: no repo at $dir, skipping"; continue
     fi
@@ -965,15 +979,26 @@ _update-all-local-builds() {
       fi
     fi
     [[ ${state[$root]} == ok ]] || continue
-    # The last commit that touched the app's folder. The repo's ws/ page style is left
-    # out: pages read it from the checkout, so a refresh of it needs no rebuild.
-    cur=$(git -C "$dir" log -1 --format=%H -- . ':(top,exclude)ws')
+    # The last commit that touched what the app's build reads: its folder, or the paths of apps.txt's
+    # build-inputs column. The repo's ws/ page style is left out: pages read it from the checkout,
+    # so a refresh of it needs no rebuild.
+    cur=$(git -C "$dir" log -1 --format=%H -- ${=inputs:-.} ':(top,exclude)ws')
+    if [[ -z $cur ]]; then
+      echo "Error: $name: no commit touches its build inputs (${inputs:-.}); check apps.txt"; rc=1; continue
+    fi
     stamp="$stamps/${name//[^A-Za-z0-9._-]/_}"
     old=""; [[ -f $stamp ]] && old=$(<"$stamp")
+    # The revision project-lifecycle wrote into the installed app: the commit the running copy was built from.
+    app="$HOME/Applications/$name.app"; [[ -d $app ]] || app="/Applications/$name.app"
+    rev=$(defaults read "$app/Contents/Info" ProjectLifecycleRevision 2>/dev/null)
     if [[ -z $old ]]; then
       print -r -- "$cur" >| "$stamp"; echo "$name: no build stamp yet, stamped at ${cur:0:7} without rebuilding"
     elif [[ $old == $cur ]]; then
       echo "$name: up to date"
+    elif git -C "$dir" merge-base --is-ancestor "$cur" "$old" 2>/dev/null; then
+      print -r -- "$cur" >| "$stamp"; echo "$name: up to date (last build already holds ${cur:0:7})"
+    elif [[ $rev =~ '^[0-9a-f]{12,}$' ]] && git -C "$dir" merge-base --is-ancestor "$cur" "$rev" 2>/dev/null; then
+      print -r -- "$cur" >| "$stamp"; echo "$name: up to date (installed build is from ${rev:0:7}, which holds ${cur:0:7})"
     else
       echo "$name: built from ${old:0:7}, now ${cur:0:7}, rebuilding"
       if ( cd "$dir" && eval "$cmd" ); then
@@ -1358,6 +1383,7 @@ update-all() {
     [[ -f "$run_dir/$stage.log" ]] || continue
     e="$(sed -e $'s/\x1b\\[[0-9;?]*[A-Za-z]//g' -e $'s/\r//g' "$run_dir/$stage.log" \
       | grep -E "^[[:space:]]*(Error|error|ERR_PNPM|Volta error|Action needed|Warning: Application '.*' did not quit|.+ is still running the old build.*)")"
+    e="$(_update-all-drop-restarted <<< "$e")"
     [[ -n "$e" ]] && errors+="  [$stage]"$'\n'"$(print -r -- "$e" | sed 's/^/    /')"$'\n'
   done
   [[ -n "$errors" ]] && { print; print -P "%B==> Needs attention%b"; print -rn -- "$errors" }
