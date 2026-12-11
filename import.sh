@@ -251,10 +251,13 @@ zshrc_loader_inline() {
     # see that file's header (shell startup can't depend on the repo).
     cat << 'EOF'
 [[ -f ~/.zshrc.base ]] && source ~/.zshrc.base
-case "$(cat ~/.zshrc.label 2>/dev/null || scutil --get LocalHostName 2>/dev/null || hostname -s)" in
+if [[ -r ~/.zshrc.label ]]; then _zshrc_label=$(<~/.zshrc.label)
+else _zshrc_label=$(scutil --get LocalHostName 2>/dev/null || hostname -s); fi
+case "$_zshrc_label" in
   c02|mrtysn-mbp-m2max)  [[ -f ~/.zshrc.c02 ]] && source ~/.zshrc.c02 ;;
   c03|mrtysn-mbp-m5)     [[ -f ~/.zshrc.c03 ]] && source ~/.zshrc.c03 ;;
 esac
+unset _zshrc_label
 EOF
 }
 

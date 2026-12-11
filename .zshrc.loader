@@ -11,12 +11,15 @@
 # Machine detection: ~/.zshrc.label (one line, "c02" or "c03") wins when present. It stays on
 # the machine, never in this repo, for a Mac whose name an MDM sets. Otherwise LocalHostName —
 # `hostname -s` is unreliable on some LANs (it can resolve to a DHCP name like "192").
-case "$(cat ~/.zshrc.label 2>/dev/null || scutil --get LocalHostName 2>/dev/null || hostname -s)" in
+# $(<file) reads the label without starting a process.
+if [[ -r ~/.zshrc.label ]]; then _zshrc_label=$(<~/.zshrc.label)
+else _zshrc_label=$(scutil --get LocalHostName 2>/dev/null || hostname -s); fi
+case "$_zshrc_label" in
   c02|mrtysn-mbp-m2max)  [[ -f ~/.zshrc.c02 ]] && source ~/.zshrc.c02 ;;  # C02 · Home
   c03|mrtysn-mbp-m5)     [[ -f ~/.zshrc.c03 ]] && source ~/.zshrc.c03 ;;  # C03 · Work
 esac
+unset _zshrc_label
 
 # Added by LM Studio CLI (lms)
 export PATH="$PATH:$HOME/.cache/lm-studio/bin"
 # End of LM Studio CLI section
-
