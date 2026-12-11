@@ -170,7 +170,15 @@ source /opt/homebrew/share/powerlevel10k/powerlevel10k.zsh-theme
 command -v fzf >/dev/null 2>&1 && source <(fzf --zsh)
 
 # clo (agents-shared) — wraps it so the terminal is left in the folder it launched Claude in
-command -v clo >/dev/null 2>&1 && eval "$(clo --init zsh)"
+# Source clo-init.zsh beside the clo script (found through its symlink) instead of starting clo
+# on every shell (~12 ms); `clo --init zsh` prints the same file, for a clo that lacks it.
+if (( $+commands[clo] )); then
+  if [[ -r ${commands[clo]:A:h}/clo-init.zsh ]]; then
+    source ${commands[clo]:A:h}/clo-init.zsh
+  else
+    eval "$(clo --init zsh)"
+  fi
+fi
 
 # Homebrew command-not-found handler
 HOMEBREW_COMMAND_NOT_FOUND_HANDLER="$(brew --repository)/Library/Homebrew/command-not-found/handler.sh"
