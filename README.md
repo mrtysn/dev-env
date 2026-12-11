@@ -630,7 +630,7 @@ Add plugin names to the `plugins=()` array in `.zshrc.base` (if generic) or inst
 - **autoswitch-virtualenv** - Auto Python virtualenv switching
 - **iterm-tab-color** - Color tabs by directory
 - **cd-ls** - Auto ls after cd
-- **autoupdate** - Auto-update custom plugins
+- **autoupdate** - installed but not loaded; update-all's omz-plugins stage carries its two update functions
 - **ls** - Enhanced ls with colors and icons
 
 ### Built-in Plugins (come with oh-my-zsh)
