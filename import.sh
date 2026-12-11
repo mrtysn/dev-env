@@ -1788,8 +1788,8 @@ if want_step 19; then
 echo "=== Step 19: MY Applications link ==="
 MYAPPS="$SCRIPT_DIR/macos/my-applications-link.zsh"
 if "$MYAPPS" --check >/dev/null 2>&1; then
-    print "${GREEN}✓ ~/MY Applications already links to ~/Applications${NC}"
-elif ask_yes_no my-applications-link "Link ~/MY Applications to ~/Applications (for a second Applications entry in Finder's sidebar)?"; then
+    print "${GREEN}✓ ~/MY Applications already links to /Applications/personal${NC}"
+elif ask_yes_no my-applications-link "Link ~/MY Applications to /Applications/personal (for a second Applications entry in Finder's sidebar)?"; then
     "$MYAPPS" || print "${RED}✗ could not create the link${NC}"
 else
     print "${YELLOW}! Skipped the MY Applications link${NC}"

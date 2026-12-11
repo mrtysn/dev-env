@@ -1055,7 +1055,7 @@ _update-all-local-builds() {
     stamp="$stamps/${name//[^A-Za-z0-9._-]/_}"
     old=""; [[ -f $stamp ]] && old=$(<"$stamp")
     # The revision project-lifecycle wrote into the installed app: the commit the running copy was built from.
-    app="$HOME/Applications/$name.app"; [[ -d $app ]] || app="/Applications/$name.app"
+    app="/Applications/personal/$name.app"; [[ -d $app ]] || app="/Applications/$name.app"; [[ -d $app ]] || app="$HOME/Applications/$name.app"
     rev=$(defaults read "$app/Contents/Info" ProjectLifecycleRevision 2>/dev/null)
     if [[ -z $old ]]; then
       print -r -- "$cur" >| "$stamp"; echo "$name: no build stamp yet, stamped at ${cur:0:7} without rebuilding"
@@ -1127,7 +1127,7 @@ _update-all-report-missing-casks() {
         if [[ "$app" == /* ]]; then
           [[ -e "$app" ]] && continue
         else
-          [[ -e "/Applications/$app" || -e "$HOME/Applications/$app" ]] && continue
+          [[ -e "/Applications/$app" || -e "/Applications/personal/$app" || -e "$HOME/Applications/$app" ]] && continue
         fi
         echo "$token: $app is not installed"
       done
