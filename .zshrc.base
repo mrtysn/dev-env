@@ -13,6 +13,12 @@ fi
 # ─── Instant Prompt ─────────────────────────────────────────────────────────────
 # Must stay at the top. Any code requiring console input goes ABOVE this block.
 if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
+  # The instant prompt turns off line editing (stty -icanon) but leaves echo on, so keys typed
+  # before zle starts print raw and Backspace shows as ^?. Echo off until zle starts (zle turns it
+  # back on itself); typed keys still reach the prompt. Same guards as the instant prompt, which
+  # does none of this under screen/tmux.
+  [[ -t 0 && -t 1 && -o interactive && -o zle && -z ${ZSH_EXECUTION_STRING+x} && -z ${ZSH_SCRIPT+x} \
+     && -z ${(M)TERM:#(screen*|tmux*)} ]] && command stty -echo 2>/dev/null
   source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
 fi
 
