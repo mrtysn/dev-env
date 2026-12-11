@@ -21,7 +21,7 @@ check() {  # check <label> <condition...>
 fns=(_update-all-load-config _update-all-cask-mode _update-all-cask-app-paths _update-all-running-apps
   _update-all-record-outdated-since _update-all-cask-outdated-days _update-all-upgrade-casks
   _update-all-brew-update _update-all-brew-upgrade _update-all-brew-run _update-all-brew-same-version-casks
-  _update-all-notify-waiting _update-all-offer-held bu)
+  _update-all-notify-waiting _update-all-offer-held _update-all-attention-lines _update-all-drop-restarted bu)
 for fn in $fns; do
   body=$(sed -n "/^$fn() {\$/,/^}\$/p" "$base")
   [[ -n $body ]] || { print -u2 "$fn not found in $base"; exit 1 }
@@ -59,7 +59,8 @@ case $1 in
     print -r -- "{\"casks\":[${(j:,:)out}]}" ;;
   fetch) print "fetched ${@[3,-1]}" ;;
   # argv: one field per argument, so two casks passed as one name ("a\ b") show as a single field.
-  upgrade) print "args: $*"; print -r -- "argv: ${(j:|:)@}"; print -r -- "no-auto-update: ${HOMEBREW_NO_AUTO_UPDATE:-unset}" ;;
+  upgrade) print "args: $*"; print -r -- "argv: ${(j:|:)@}"; print -r -- "no-auto-update: ${HOMEBREW_NO_AUTO_UPDATE:-unset}"
+    [[ -n $FAKE_DID_NOT_QUIT ]] && print "Warning: Application 'com.example.zoom' did not quit. Enable Automation access" ;;
 esac
 EOF
 # LaunchServices: a helper inside Renamed.app and an app at newer's source name are running,
@@ -183,6 +184,14 @@ out=$(offer_tty 1)
 check "one held cask is asked as yes or no, with no number it lacks" eval '[[ $out == *"Upgrade it now? 1 = yes, Enter = no"* && $out != *"Numbers ("* ]]'
 check "and 1 upgrades it" eval '[[ $out == *"args: upgrade --no-ask --cask zoom"* ]]'
 check "without updating Homebrew again" eval '[[ $out == *"no-auto-update: 1"* ]]'
+
+# What the picked upgrade prints that needs the owner is listed once it ends, since the run's summary came before it.
+out=$(offer_tty 1)
+check "a quiet held upgrade adds no Needs attention" eval '[[ $out != *"Needs attention"* ]]'
+export FAKE_DID_NOT_QUIT=1
+out=$(offer_tty 1)
+unset FAKE_DID_NOT_QUIT
+check "a warning from the held upgrade is listed under Needs attention" eval '[[ $out == *"Needs attention"*"Warning: Application '"'"'com.example.zoom'"'"' did not quit"* ]]'
 
 # After the picked casks, the steps that follow an upgrade in the stages run, when defined:
 # unquarantine always, spicetify only when Spotify was picked.

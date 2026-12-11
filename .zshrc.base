@@ -731,7 +731,9 @@ _update-all-offer-held() {
   # The run's brew stage already updated Homebrew, so its auto-update is skipped. The steps that
   # follow an upgrade in the stages (unquarantine; spicetify when Spotify was replaced) run here
   # too, when defined, so the picked casks need no second run.
-  local defs="$(typeset -f _update-all-brew-run)" after="" fn
+  local defs="$(typeset -f _update-all-brew-run)" after="" fn before=0 rc late
+  [[ -f $log ]] && before=$(wc -c < "$log")
+  before=${before// /}
   for fn in _unquarantine-notarized-casks _update-all-spicetify-reapply; do
     (( $+functions[$fn] )) && defs+=$'\n'"$(typeset -f $fn)"
   done
@@ -743,6 +745,14 @@ _update-all-offer-held() {
   script -q -a -F "$log" zsh -fc "$defs
 HOMEBREW_NO_AUTO_UPDATE=1 _update-all-brew-run --cask ${(j: :)${(@q)picks}}; rc=\$?$after
 exit \$rc"
+  rc=$?
+  # The summary above was built before these upgrades, so what they printed is listed here.
+  late="$(tail -c +$(( before + 1 )) "$log" 2>/dev/null | _update-all-attention-lines)"
+  if [[ -n $late ]]; then
+    print; print -P "%B==> Needs attention%b"
+    print -r -- "$late" | sed 's/^/    /'
+  fi
+  return $rc
 }
 
 # Spotify overwrites spicetify's patch when it updates itself, and a new spicetify
@@ -819,6 +829,15 @@ _update-all-brew-update() {
   echo "brew update failed (exit $rc); retrying once in 10 s"
   sleep 10
   brew update
+}
+
+# The lines of a pty log (color codes and carriage returns stripped) that need the owner's attention,
+# read from stdin: errors, actions only the owner can take, an app that did not quit, an app left on its
+# old build while its old pid still runs.
+_update-all-attention-lines() {
+  sed -e $'s/\x1b\\[[0-9;?]*[A-Za-z]//g' -e $'s/\r//g' \
+    | grep -E "^[[:space:]]*(Error|error|ERR_PNPM|Volta error|Action needed|Warning: Application '.*' did not quit|.+ is still running the old build.*)" \
+    | _update-all-drop-restarted
 }
 
 # Filters the summary's error lines: "<app> is still running the old build (pid N, M): ..." is kept only
@@ -1381,9 +1400,7 @@ update-all() {
   local e errors=""
   for stage in $stages; do
     [[ -f "$run_dir/$stage.log" ]] || continue
-    e="$(sed -e $'s/\x1b\\[[0-9;?]*[A-Za-z]//g' -e $'s/\r//g' "$run_dir/$stage.log" \
-      | grep -E "^[[:space:]]*(Error|error|ERR_PNPM|Volta error|Action needed|Warning: Application '.*' did not quit|.+ is still running the old build.*)")"
-    e="$(_update-all-drop-restarted <<< "$e")"
+    e="$(_update-all-attention-lines < "$run_dir/$stage.log")"
     [[ -n "$e" ]] && errors+="  [$stage]"$'\n'"$(print -r -- "$e" | sed 's/^/    /')"$'\n'
   done
   [[ -n "$errors" ]] && { print; print -P "%B==> Needs attention%b"; print -rn -- "$errors" }
