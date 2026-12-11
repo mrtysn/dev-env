@@ -91,7 +91,8 @@ typeset -U PATH path
 
 # Dotnet root for tooling (avoid "." / empty)
 DOTNET_ROOT=""
-if command -v asdf >/dev/null 2>&1; then
+# asdf can only resolve a dotnet it has installed, so skip the lookup (~6 ms) when it has none.
+if command -v asdf >/dev/null 2>&1 && [[ -d ${ASDF_DATA_DIR:-$HOME/.asdf}/installs/dotnet ]]; then
   dotnet_path="$(asdf which dotnet 2>/dev/null)" || dotnet_path=""
   [[ -n "$dotnet_path" ]] && export DOTNET_ROOT="${dotnet_path:h}"   # :h = dirname in zsh
 fi
