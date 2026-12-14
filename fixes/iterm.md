@@ -14,3 +14,8 @@
 - App: iTerm2
 - Fix: AppleScript `activate` opens a new window when the hotkey window is hidden; reveal the hotkey window and activate the process instead
 - Status: stated 2026-09-19
+
+## Tabs show the program's version number instead of anything useful
+- App: iTerm2
+- Fix: Settings → Profiles → Window → "Rich Tab Content…" → remove the job line, add custom lines with your own variables
+- Status: confirmed 2026-12-15, iTerm2 3.7.10
