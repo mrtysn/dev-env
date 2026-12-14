@@ -13,3 +13,8 @@
 - App: macOS
 - Fix: "Set Up Later" on the Screen Time screen of Setup Assistant; afterwards System Settings → Screen Time
 - Status: confirmed 2026-12-05, macOS 15
+
+## An app shows twice in Launchpad but only one copy is on disk
+- App: macOS
+- Fix: back up the Launchpad database (`com.apple.dock.launchpad/db/db` under `getconf DARWIN_USER_DIR`), delete the old entry's row from its `items` table with `sqlite3`, then `killall Dock`. An entry whose bundle id changed can outlive the change and follow a moved app. The layout is kept
+- Status: confirmed 2026-12-14, macOS 15
