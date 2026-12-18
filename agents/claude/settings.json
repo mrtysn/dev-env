@@ -251,6 +251,16 @@
       {
         "hooks": [
           {
+            "command": "f=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\"; [ -r \"$f\" ] && . \"$f\"; [ -n \"${AGENTS_SHARED_DIR:-}\" ] && [ -x \"$AGENTS_SHARED_DIR/hooks/refuse-protected-folders-in-background-session.sh\" ] && exec \"$AGENTS_SHARED_DIR/hooks/refuse-protected-folders-in-background-session.sh\"; echo \"refuse-protected-folders-in-background-session.sh unavailable: set AGENTS_SHARED_DIR in ${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\" >&2; exit 0",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash|Monitor|Read|Edit|Write|NotebookEdit|Grep|Glob"
+      },
+      {
+        "hooks": [
+          {
             "command": "f=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\"; [ -r \"$f\" ] && . \"$f\"; [ -n \"${AGENTS_SHARED_DIR:-}\" ] && [ -x \"$AGENTS_SHARED_DIR/hooks/require-user-quote-before-session-message.py\" ] && exec \"$AGENTS_SHARED_DIR/hooks/require-user-quote-before-session-message.py\"; echo \"require-user-quote-before-session-message.py unavailable: set AGENTS_SHARED_DIR in ${CLAUDE_CONFIG_DIR:-$HOME/.claude}/paths.local.sh\" >&2; exit 2",
             "timeout": 10,
             "type": "command"
