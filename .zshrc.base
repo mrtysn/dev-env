@@ -1429,6 +1429,17 @@ update-all() {
     if (( rc == 78 )); then stage_status[$stage]=skipped
     elif (( rc )); then stage_status[$stage]="FAILED ($rc)"; failed=1; else stage_status[$stage]=ok; fi
   done
+  # The lookup can hang on a busy Software Update daemon: say what is awaited, and give up after 60s.
+  if kill -0 $su_pid 2>/dev/null; then
+    print -P "%B==> macOS update check%b  (softwareupdate -l, waits up to 60s)"
+    local su_waited=0
+    while kill -0 $su_pid 2>/dev/null && (( su_waited < 60 )); do sleep 1; (( su_waited++ )); done
+    if kill -0 $su_pid 2>/dev/null; then
+      pkill -P $$ -x softwareupdate 2>/dev/null
+      kill $su_pid 2>/dev/null
+      print "  timed out: pending macOS updates not checked (run: softwareupdate -l)"
+    fi
+  fi
   wait $su_pid 2>/dev/null
   _update-all-report-asdf-pins > "$run_dir/report-asdf.txt" 2>/dev/null   # after the asdf stage bumped the pins
 
