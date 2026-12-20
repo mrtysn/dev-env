@@ -18,3 +18,9 @@
 - App: macOS
 - Fix: back up the Launchpad database (`com.apple.dock.launchpad/db/db` under `getconf DARWIN_USER_DIR`), delete the old entry's row from its `items` table with `sqlite3`, then `killall Dock`. An entry whose bundle id changed can outlive the change and follow a moved app. The layout is kept
 - Status: confirmed 2026-12-14, macOS 15
+
+## Web pages look frozen, or Spaces fade instead of sliding
+- App: macOS
+- Fix: System Settings → Accessibility → Display → "Reduce motion" (off is the macOS default). Browsers pass it to pages. `defaults write` to this domain is refused from a terminal; `defaults read` works
+- Key: com.apple.universalaccess reduceMotion
+- Status: stated 2026-12-20, macOS 15
