@@ -12,6 +12,11 @@ the app's own wording: each command refuses a `where` whose key the entry does n
 quotes no label, or whose quoted label is not found in the installed app's bundle (its strings
 files, nibs and executables). An app that is not installed is not checked.
 
+An entry with `json` (a file under the home folder) and `keys` carries just the allowlisted top-level
+keys of a JSON file the app also fills with account and state it must never share (Claude Code's
+~/.claude.json). It needs no installed app; import merges those keys into the live file, keeps
+the rest, and writes it whole through a temp file. It has no per-machine part.
+
 Both directions write only what differs, so a second run changes nothing. Import never
 writes to a running app (it would overwrite the change when it quits): it names the app to
 quit and moves on. Export refuses any carried value that holds the home folder's path or an
@@ -195,8 +200,10 @@ def wrong_file(a):
     preferences named after its bundle id (a sandboxed one inside its container), so a file whose
     path lacks that id is written for nothing: the app keeps its defaults and nothing says so.
     Case is ignored: an app group's folder can spell the id in lower case (QLMarkdown's does)."""
+    if "file" not in a:
+        return None
     info = os.path.join(a["app"], "Contents", "Info.plist")
-    if "file" not in a or not os.path.exists(info):
+    if not os.path.exists(info):
         return None
     with open(info, "rb") as f:
         bid = plistlib.load(f).get("CFBundleIdentifier", "")
@@ -316,10 +323,78 @@ def unordered(x):
     return x
 
 
+def json_shared_path(a):
+    return os.path.join(REPO, f"{a['name']}.json")
+
+
+def read_json(path):
+    """A JSON object file as a dict; {} when there is none, None when it is not an object."""
+    data = read_bytes(path)
+    if not data:
+        return {}
+    try:
+        value = json.loads(data)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def json_want(a):
+    return read_json(json_shared_path(a)) or {}
+
+
+def export_json(a, home):
+    """Export an entry's allowlisted keys from its live JSON file. (changed, refused)."""
+    name, src = a["name"], os.path.join(home, a["json"])
+    live_all = read_json(src)
+    if live_all is None:
+        say(RED, f"✗ {name}: {a['json']} is not a JSON object, not exported")
+        return 0, 1
+    allow = re.compile(a["keys"])
+    live = {}
+    for k, v in live_all.items():
+        if not allow.fullmatch(k):
+            continue
+        if leaks(v, home):
+            say(RED, f"✗ {name}: key {k} holds a home path or an address, not exported")
+            continue
+        live[k] = v
+    stored = read_json(json_shared_path(a)) or {}
+    new = dict(stored)
+    new.update(live)
+    if new == stored and os.path.exists(json_shared_path(a)):
+        return 0, 0
+    return write_shared(json_shared_path(a), (json.dumps(new, indent=4, sort_keys=True) + "\n").encode(), f"{name} ({len(new)} keys)")
+
+
+def load_json(a, home):
+    """Merge the shared keys into the live JSON file, keeping every other key; False if it could not."""
+    name, path = a["name"], os.path.join(home, a["json"])
+    live = read_json(path)
+    if live is None:
+        say(RED, f"✗ {name}: {a['json']} is not a JSON object, left alone")
+        return False
+    if os.path.exists(path):
+        shutil.copy2(path, f"{path}.backup-{time.strftime('%Y%m%d-%H%M%S')}")
+    live.update(json_want(a))
+    tmp = f"{path}.tmp-{os.getpid()}"
+    with open(tmp, "w") as f:
+        f.write(json.dumps(live, indent=2, ensure_ascii=False) + "\n")
+    if os.path.exists(path):
+        shutil.copymode(path, tmp)
+    os.replace(tmp, path)
+    say(GREEN, f"✓ {name}: loaded {', '.join(sorted(json_want(a)))}")
+    return True
+
+
 def export(apps, home):
     changed = refused = 0
     for a in apps:
         name = a["name"]
+        if "json" in a:
+            c, r = export_json(a, home)
+            changed, refused = changed + c, refused | r
+            continue
         if "files" in a:
             for fn in a["files"]:
                 src = os.path.join(home, a["dir"], fn)
@@ -403,6 +478,10 @@ def export_file(a, fn, live):
 
 def status(a, home):
     """(state, detail): state is 'absent', 'match' or 'differs'."""
+    if "json" in a:
+        have = read_json(os.path.join(home, a["json"])) or {}
+        diff = sorted(k for k, v in json_want(a).items() if have.get(k) != v)
+        return ("differs", diff) if diff else ("match", None)
     if not os.path.isdir(a["app"]):
         return "absent", None
     if "files" in a:
@@ -447,11 +526,14 @@ def import_(apps, home, ignore_running):
             mark_shared(a)
             say(GREEN, f"✓ {name} settings already match")
             continue
-        if not ignore_running and is_running(a["app"]):
+        if "json" not in a and not ignore_running and is_running(a["app"]):
             say(YELLOW, f"! {name} is running: quit it, then re-run this step ({len(diff)} to load)")
             continue
         try:
-            load(a, home, diff)
+            if "json" in a:
+                load_json(a, home)
+            else:
+                load(a, home, diff)
             if status(a, home)[0] == "match":
                 mark_shared(a)
         except PermissionError as e:
@@ -461,7 +543,10 @@ def import_(apps, home, ignore_running):
 
 def mark_shared(a):
     """Record that this machine holds an app's shared copies as they are now."""
-    paths = [os.path.join(REPO, a["name"], fn) for fn in a["files"]] if "files" in a else [os.path.join(REPO, f"{a['name']}.plist")]
+    if "json" in a:
+        paths = [json_shared_path(a)]
+    else:
+        paths = [os.path.join(REPO, a["name"], fn) for fn in a["files"]] if "files" in a else [os.path.join(REPO, f"{a['name']}.plist")]
     for path in paths:
         sync_state.mark(path)
 

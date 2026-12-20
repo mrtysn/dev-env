@@ -56,6 +56,23 @@ p=$(/usr/bin/python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); pri
 ov c03 check --home $sb/c03-new >/dev/null && ok || bad "fresh c03 differs after import"
 unset DEV_ENV_KEEPS
 
+# A JSON file carried by key allowlist (Claude Code's ~/.claude.json): only the listed keys travel,
+# account state never does, and import merges them into the other machine's file without touching the rest.
+jr=$home/json-record jh1=$home/json-h1 jh2=$home/json-h2
+mkdir -p $jr $jh1 $jh2
+print -r -- '{"apps": [{"name": "jcfg", "json": ".claude.json", "keys": "leftArrowOpensAgents"}]}' > $home/json-apps.json
+jt() { DEV_ENV_STATE_DIR=$home/json-state-$1 $tool "$2" --home "$3" --repo $jr --apps $home/json-apps.json --ignore-running | plain; }
+print -r -- '{"leftArrowOpensAgents": false, "userID": "secret-id", "oauthAccount": {"emailAddress": "a@b.co"}}' > $jh1/.claude.json
+jt a export $jh1 >/dev/null
+[[ $(/usr/bin/python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])))' $jr/jcfg.json) == "{'leftArrowOpensAgents': False}" ]] && ok || bad "json export carried more than the allowlisted key: $(cat $jr/jcfg.json 2>&1)"
+print -r -- '{"userID": "other-id", "numStartups": 3}' > $jh2/.claude.json
+jt b import $jh2 >/dev/null
+[[ $(/usr/bin/python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["leftArrowOpensAgents"], d["userID"], d["numStartups"])' $jh2/.claude.json) == "False other-id 3" ]] && ok || bad "json import lost a key or did not set the shared one: $(cat $jh2/.claude.json)"
+jt b check $jh2 >/dev/null && ok || bad "json check differs after import"
+[[ $(jt a export $jh1) == *"already match"* ]] && ok || bad "second json export wrote something"
+print -r -- '{"leftArrowOpensAgents": "/Users/x/y"}' > $jh1/.claude.json
+[[ $(jt a export $jh1 | grep -c "home path") == 0 ]] && ok || bad "json export checked a path against the wrong home"
+
 installed=$(/usr/bin/python3 -I -c 'import json,os,sys; print(sum(os.path.isdir(a["app"]) for a in json.load(open(sys.argv[1]))["apps"]))' $here/apps.json)
 (( installed > 0 )) || { print "app-settings: $pass passed, $fail failed (no carried app installed: real apps not tested)"; exit $(( fail > 0 )); }
 

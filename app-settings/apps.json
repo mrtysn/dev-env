@@ -66,6 +66,11 @@
         "Distraction Free.sublime-settings",
         "Package Control.sublime-settings"
       ]
+    },
+    {
+      "name": "claude-global-config",
+      "json": ".claude.json",
+      "keys": "leftArrowOpensAgents"
     }
   ]
 }
