@@ -24,3 +24,9 @@
 - Fix: System Settings → Accessibility → Display → "Reduce motion" (off is the macOS default). Browsers pass it to pages. `defaults write` to this domain is refused from a terminal; `defaults read` works
 - Key: com.apple.universalaccess reduceMotion
 - Status: stated 2026-12-20, macOS 15
+
+## An app reports "Siri and Dictation are disabled"
+- App: macOS
+- Fix: System Settings → Keyboard → Dictation switch, then "Enable" in the consent box
+- Key: com.apple.assistant.support Dictation Enabled
+- Status: confirmed 2026-12-21
