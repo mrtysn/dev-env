@@ -18,7 +18,8 @@
 ## Tabs show the program's version number instead of anything useful
 - App: iTerm2
 - Fix: Settings → Profiles → Window → "Rich Tab Content…" → remove the job line, add custom lines with your own variables
-- Status: confirmed 2026-12-15, iTerm2 3.7.10
+- Key: Tab Content Layout and Tab Content Lines in the profile, carried in iterm-profiles/hotkey-window.json
+- Status: confirmed 2026-12-22, iTerm2 3.7.11beta1
 
 ## Toggle between default and zoomed font size with one key
 - App: iTerm2

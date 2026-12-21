@@ -761,11 +761,35 @@
       "Shortcut": "",
       "Show Mark Indicators": false,
       "Show Offscreen Command line": true,
+      "Show Rich Tab Content": true,
       "Silence Bell": true,
       "Smart Cursor Color": false,
       "Smart Cursor Color (Dark)": false,
       "Space": 0,
       "Sync Title": false,
+      "Tab Content Layout": [
+        {
+          "id": "builtin.title",
+          "size": "regular"
+        },
+        {
+          "id": "custom.ccWhere",
+          "size": "small"
+        },
+        {
+          "id": "custom.ccState",
+          "size": "small"
+        }
+      ],
+      "Tab Content Lines": {
+        "custom.ccState": {
+          "html": true,
+          "text": "\\(user.ccStateHtml?)\\(status? == \"working\" ? \"\u2003\u2005\u2007\" : status? == \"done\" ? \"\u2003\u2003\u2003\u2006\u200a\" : status? == \"idle\" ? \"\u2003\u2003\u2003\u2007\u2009\u2009\" : status? == \"waiting\" ? \"\u2004\u2007\u2007\u2007\" : status? == \"error\" ? \"\u2003\u2003\u2003\u2008\" : \"\")<font color=\"\\(statusColor)\">\\(iterm2.escape_html(string: status?))</font>"
+        },
+        "custom.ccWhere": {
+          "text": "\\(user.ccWhere?)"
+        }
+      },
       "Tags": [],
       "Terminal Type": "xterm-256color",
       "Transparency": 0.0,
