@@ -598,6 +598,8 @@ resolve_name_guard() {
 # Paths the steps and --check both use.
 ITERM_DYNAMIC_PROFILES_DIR="$HOME/Library/Application Support/iTerm2/DynamicProfiles"
 PROFILES_DIR="$SCRIPT_DIR/iterm-profiles"
+ITERM_ZOOM_SCRIPT="$SCRIPT_DIR/iterm-scripts/zoom_toggle.py"
+ITERM_ZOOM_LINK="$HOME/Library/Application Support/iTerm2/Scripts/AutoLaunch/zoom_toggle.py"
 ITERM_SETTINGS="$SCRIPT_DIR/iterm-settings.json"
 SETTINGS_TOOL="$SCRIPT_DIR/agents/claude/settings-profile.sh"
 LAZYGIT_DIR="$HOME/Library/Application Support/lazygit"
@@ -757,6 +759,7 @@ if $CHECK; then
             parts=("${(@ps:\t:)twin_line}")
             CHECK_CHANGES+=("iTerm2 has a second profile named \"${parts[2]}\" (${parts[3]}, Guid ${parts[1]}) beside the repo's: tabs made by name can take its font. import.sh removes it, with iTerm2 quit")
         done
+        [[ "$(readlink "$ITERM_ZOOM_LINK" 2>/dev/null)" == "$ITERM_ZOOM_SCRIPT" ]] || CHECK_CHANGES+=("iTerm2 Cmd+0 zoom toggle script (not linked into AutoLaunch)")
         for tmux_key in OpenTmuxWindowsIn AutoHideTmuxClientSession TmuxUsesDedicatedProfile; do
             defaults read com.googlecode.iterm2 "$tmux_key" &>/dev/null || CHECK_CHANGES+=("iTerm2 tmux pref $tmux_key unset (clo warns about it; export it on a machine that has it)")
         done
@@ -1212,6 +1215,10 @@ if [ ! -d "$PROFILES_DIR" ]; then
 elif ! command_exists defaults || ! defaults read com.googlecode.iterm2 &>/dev/null; then
     print "${YELLOW}! iTerm2 not installed or never opened, skipping profile setup${NC}"
 else
+    mkdir -p "${ITERM_ZOOM_LINK:h}"
+    ln -sfn "$ITERM_ZOOM_SCRIPT" "$ITERM_ZOOM_LINK"
+    print "${GREEN}✓ Linked the Cmd+0 zoom toggle (needs Scripts > Manage > Install Python Runtime, then an iTerm2 restart)${NC}"
+
     # List available profiles (exclude font-only for the full profiles option)
     FULL_PROFILES=("$PROFILES_DIR"/*.json(N))
     FULL_PROFILES=(${FULL_PROFILES:#*font-only.json})

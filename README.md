@@ -790,6 +790,7 @@ asdf global dotnet latest
 - `asdf/tool-versions` - Shared asdf runtime pins: the newest version either machine has exported wins (`asdf/sync-tool-versions.py`)
 - `agents/claude/` - Claude settings base, `overlays/`, and the scripts that merge, check and set up config folders
 - `iterm-profiles/` - iTerm2 dynamic profile configurations
+- `iterm-scripts/` - iTerm2 AutoLaunch scripts: `zoom_toggle.py` makes Cmd+0 toggle between the default font size and the last zoomed size (needs iTerm2's Python runtime)
   - `default.json` - Full Default profile
   - `hotkey-window.json` - Full Hotkey Window profile
   - `web-browser.json` - Full Web Browser profile
