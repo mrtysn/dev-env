@@ -19,3 +19,9 @@
 - App: iTerm2
 - Fix: Settings → Profiles → Window → "Rich Tab Content…" → remove the job line, add custom lines with your own variables
 - Status: confirmed 2026-12-15, iTerm2 3.7.10
+
+## Toggle between default and zoomed font size with one key
+- App: iTerm2
+- Fix: dev-env iterm-scripts/zoom_toggle.py linked into Scripts/AutoLaunch; it binds Cmd+0
+- Key: com.googlecode.iterm2 GlobalKeyMap
+- Status: confirmed 2026-12-21, iTerm2 3.7.10
