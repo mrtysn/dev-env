@@ -99,7 +99,6 @@ fi
 
 # Only include optional paths if they're non-empty
 path=(
-  "/opt/homebrew/opt/coreutils/libexec/gnubin"                # gnubin
   "$HOME/.asdf/shims"                                         # asdf
   "$HOME/.dotnet/tools"                                       # dotnet tools
   ${GOBIN:+"$GOBIN"}                                          # go
@@ -113,6 +112,11 @@ path=(
   "$HOME/.local/bin"
   "/usr/local/bin"
   $path
+  # GNU coreutils last, so macOS's own stat, date, ls and the rest win: agents write their
+  # macOS forms, and oh-my-zsh's `ls -G` means colour only on macOS ls. It adds only the
+  # three tools nothing else provides (dircolors, which oh-my-zsh uses for LS_COLORS, dir,
+  # vdir); every GNU tool stays callable with the g prefix (gstat, gdate, gls).
+  "/opt/homebrew/opt/coreutils/libexec/gnubin"                # gnubin
 )
 
 # Regenerate asdf shims (set ASDF_RESHIM_ON_START=1 to enable, for A/B testing)

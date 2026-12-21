@@ -311,7 +311,7 @@ Generic setup that works for any developer. Includes:
 - Smart plugin loading (different for Claude Code vs normal terminal)
 - Shell enhancements (history, completion, syntax highlighting)
 - Tool integrations (Homebrew, FZF, asdf)
-- Development paths (pnpm, Go, .NET, Perl, GNU coreutils)
+- Development paths (pnpm, Go, .NET, Perl, GNU coreutils last, so macOS's own tools win)
 - Generic aliases (gitlog, python3, brew update)
 - Password prompt notifications
 - AWS profile by folder: `AWS_PROFILE` is set inside the folders listed in

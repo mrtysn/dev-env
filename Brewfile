@@ -13,7 +13,7 @@ tap "localsend/localsend"       # LocalSend's own tap; the cask is not in homebr
 brew "powerlevel10k"            # prompt theme (sourced in zshrc)
 brew "zsh-git-prompt"           # git status in the prompt
 brew "fzf"                      # fuzzy finder (fzf --zsh integration + fzf-tab plugin)
-brew "coreutils"                # GNU utilities (gnubin in PATH)
+brew "coreutils"                # GNU utilities as gstat, gdate, gls (gnubin last in PATH)
 brew "gawk"                     # GNU awk
 brew "tree"                     # directory tree (used by ls plugin)
 brew "tmux"                     # terminal multiplexer
