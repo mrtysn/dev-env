@@ -313,7 +313,26 @@ else:
         # filled out with every default and its file's absolute path. Exporting it would copy the repo onto
         # itself, bloated and with this machine's home folder in a public file.
         if profile.get("Is Dynamic Profile") or "Dynamic Profile Filename" in profile:
-            print(f"  - {name}: dynamic profile installed from this repo, not exported")
+            # Its tab layout is the exception: edited in Settings, it would otherwise never reach the repo.
+            target = os.path.join(profiles_dir, name_to_filename(name))
+            changed = []
+            try:
+                with open(target) as f:
+                    repo_file = json.load(f)
+                for repo_profile in repo_file.get("Profiles", []):
+                    if repo_profile.get("Guid") == profile.get("Guid"):
+                        changed += merge_rich_tab(convert_for_json(profile), repo_profile)
+                if changed:
+                    write_json_atomic(target, repo_file)
+            except FileNotFoundError:
+                pass
+            except Exception as e:
+                print(f"  ! {name}: could not carry its tab layout into {target}: {e}", file=sys.stderr)
+                failed = True
+            if changed:
+                print(f"  - {name}: installed from this repo, only its tab layout exported ({', '.join(changed)})")
+            else:
+                print(f"  - {name}: dynamic profile installed from this repo, not exported")
             continue
         filename = name_to_filename(name)
 

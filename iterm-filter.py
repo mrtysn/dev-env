@@ -44,3 +44,25 @@ def looks_secret(key, value):
 # import never has a file for them. "tmux" is the profile iTerm adds the first time a tmux
 # session opens with TmuxUsesDedicatedProfile on; it is a copy of Default plus a hotkey off.
 AUTO_CREATED_PROFILES = {"tmux"}
+
+
+# The settings behind Settings > Profiles > Window > "Rich Tab Content...". They hold variable names, sizes and
+# colours only, so export.sh can carry them from a profile it otherwise skips.
+RICH_TAB_KEYS = ("Show Rich Tab Content", "Tab Content Layout", "Tab Content Lines", "Tab Content Maximum Lines")
+
+
+def merge_rich_tab(live, repo):
+    """Copy the rich tab settings of a live profile into the repo's copy of it. Returns the keys that changed.
+
+    A live profile with no layout of its own changes nothing: it is one installed before the repo had a
+    layout, not one whose layout the owner removed.
+    """
+    if "Tab Content Layout" not in live and "Tab Content Lines" not in live:
+        return []
+    changed = [k for k in RICH_TAB_KEYS if live.get(k) != repo.get(k)]
+    for key in changed:
+        if key in live:
+            repo[key] = live[key]
+        else:
+            repo.pop(key, None)
+    return changed
