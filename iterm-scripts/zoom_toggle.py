@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cmd+0 in iTerm2 toggles between the default font size and the last zoomed size.
 
-Runs from iTerm2's Scripts/AutoLaunch folder and needs iTerm2's Python runtime.
+Runs from iTerm2's Scripts/AutoLaunch folder, on the Python iTerm2 sets up for it.
 At any other size than the default, the size is saved and the text goes back to
 normal; at the default, the text grows to the saved size. It uses iTerm2's own
 View menu items, so the window resizes as it does with Cmd+plus and Cmd+0.

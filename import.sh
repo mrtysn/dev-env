@@ -1217,7 +1217,7 @@ elif ! command_exists defaults || ! defaults read com.googlecode.iterm2 &>/dev/n
 else
     mkdir -p "${ITERM_ZOOM_LINK:h}"
     ln -sfn "$ITERM_ZOOM_SCRIPT" "$ITERM_ZOOM_LINK"
-    print "${GREEN}✓ Linked the Cmd+0 zoom toggle (needs Scripts > Manage > Install Python Runtime, then an iTerm2 restart)${NC}"
+    print "${GREEN}✓ Linked the Cmd+0 zoom toggle (iTerm2 starts it at its next launch and sets up Python for it)${NC}"
 
     # List available profiles (exclude font-only for the full profiles option)
     FULL_PROFILES=("$PROFILES_DIR"/*.json(N))
